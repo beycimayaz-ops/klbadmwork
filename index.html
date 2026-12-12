@@ -319,14 +319,16 @@
               adminToken = data.token || '';
               admins = data.admins || [data.admin];
               state = loadState();
-              syncFromRemote(false);
-              render();
             } else {
               showToast((data && data.error) || 'Admin bilgileri hatalı!');
+              return;
             }
           } catch (e) {
             showToast('Ağ hatası: Sunucuya ulaşılamadı! İnternetini veya Render adresini kontrol et.');
+            return;
           }
+          syncFromRemote(false);
+          render();
         };
         return;
       }
@@ -343,6 +345,7 @@
       if (hasPerm('canAnnouncement')) tabs.push(['announcement', 'Sistem Duyurusu']);
       if (hasPerm('canManageAdmins')) tabs.push(['admins', 'Adminler & Yetki']);
       if (!tabs.some(t => t[0] === adminTab)) adminTab = tabs[0][0];
+      const users = state.users || [], perfs = state.performances || [];
 
       root.innerHTML = `
         <div class="max-w-7xl mx-auto px-4 py-6 space-y-5">
@@ -367,7 +370,7 @@
         </div>
       `;
 
-      const body = document.getElementById('tabBody'), users = state.users || [], perfs = state.performances || [];
+      const body = document.getElementById('tabBody');
 
       if (adminTab === 'rooms' && hasPerm('canSpyRooms')) {
         if (enteredRoomId) {
