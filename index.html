@@ -132,13 +132,15 @@
       if (syncChannel) syncChannel.postMessage({ type: 'state_updated' });
       const base = getApiBase();
       if (base) {
-        fetch(base + '/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state }) }).catch(() => {});
+        fetch(base + '/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state, fromAdmin: true }) })
+          .then(() => { lastLocalWriteAt = Date.now(); })
+          .catch(() => {});
       }
     }
     async function syncFromRemote(manual = false) {
       const base = getApiBase();
       if (!base) return;
-      if (!manual && Date.now() - lastLocalWriteAt < 2500) return;
+      if (!manual && Date.now() - lastLocalWriteAt < 5000) return;
       try {
         const res = await fetch(base + '/api/state');
         const data = await res.json();
@@ -1109,7 +1111,21 @@
           read: false
         });
       }
-      saveState(); render(); showToast('Yanıt kullanıcıya iletildi ve bildirim gönderildi!');
+      saveState(); render();
+      const base = getApiBase();
+      if (r.contactEmail && base) {
+        fetch(base + '/api/support/reply-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ toEmail: r.contactEmail, subject: 'KILAB Destek Yanıtı: ' + (r.reason || ''), replyText: txt })
+        }).then(res => res.json()).then(d => {
+          if (d && d.sentViaApi) showToast('Yanıt ' + r.contactEmail + ' adresine e-posta olarak gönderildi!');
+          else if (d && d.mailtoUrl) { showToast('Yanıt kaydedildi. Mail uygulaması açılıyor...'); window.open(d.mailtoUrl, '_blank'); }
+          else showToast('Yanıt kaydedildi!');
+        }).catch(() => showToast('Yanıt kaydedildi!'));
+      } else {
+        showToast('Yanıt kullanıcıya iletildi ve bildirim gönderildi!');
+      }
     }
     function resolveReport(rid) {
       const r = (state.reports || []).find(i => i.id === rid);
