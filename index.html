@@ -29,9 +29,14 @@
       { id: 'g3', name: 'Gümüş Mikrofon', icon: '🎤', cost: 50 },
       { id: 'g4', name: 'Elmas', icon: '💎', cost: 150 },
       { id: 'g5', name: 'Altın Plak', icon: '💿', cost: 300 },
-      { id: 'g6', name: 'Kraliyet Tacı', icon: '👑', cost: 500 },
-      { id: 'g7', name: 'Spor Araba', icon: '🏎️', cost: 750 },
-      { id: 'g8', name: 'Evren Roketi', icon: '🚀', cost: 1000 }
+      { id: 'g8', name: 'Evren Roketi', icon: '🚀', cost: 1000 },
+      { id: 'g9', name: 'Süper Spor Araba', icon: '🏎️', cost: 1500 },
+      { id: 'g10', name: 'Kraliçe Tacı', icon: '👸', cost: 2500 },
+      { id: 'g11', name: 'Kral Tacı', icon: '👑', cost: 3500 },
+      { id: 'g12', name: 'Altın Şato', icon: '🏰', cost: 5000 },
+      { id: 'kilab_badge', name: 'KILAB Resmi Arma (Sadece Admin)', icon: '🛡️', cost: 0, adminOnly: true },
+      { id: 'kilab_star', name: 'KILAB Süper Yıldız (Sadece Admin)', icon: '🔥', cost: 0, adminOnly: true },
+      { id: 'kilab_seal', name: 'KILAB Kurucu Mührü (Sadece Admin)', icon: '💠', cost: 0, adminOnly: true }
     ];
 
     const FRAMES_CATALOG = [
@@ -51,7 +56,8 @@
     ];
 
     const TITLES_CATALOG = [
-      { id: 'admin', label: '🛡️ Admin (Süresiz Unvan)', title: 'Admin', weekly: false },
+      { id: 'lider_admin', label: '👑 Lider Admin', title: 'Lider Admin' },
+      { id: 'admin', label: '🛡️ Admin', title: 'Admin' },
       { id: 'yearly_duet_star', label: '🏆 Senelik Düet Yıldızı', title: 'Senelik Düet Yıldızı', weekly: false },
       { id: 'pop2026', label: '🏆 2026 Pop Düet Şampiyonu', title: '2026 Pop Düet Şampiyonu', weekly: false },
       { id: 'goldvoice', label: '🎖️ Altın Ses 2026', title: 'Altın Ses 2026', weekly: false },
@@ -81,7 +87,7 @@
     let currentAdmin = null, adminTab = 'rooms', adminToken = '', roomSearchQuery = '';
     let enteredRoomId = null, enteredRoomKind = null, roomAudioTimer = null, roomAudioCtx = null;
     let ghostMicActive = false, ghostMicStream = null, ghostMicSource = null;
-    let uidSearch = { users: '', ban: '', verify: '', vip: '', gift: '' };
+    let uidSearch = { users: '', ban: '', verify: '', vip: '', gift: '', roles: '' };
     let selectedManageUserId = null;
 
     const syncChannel = (() => { try { return new BroadcastChannel('kilab_sync'); } catch (e) { return null; } })();
@@ -349,12 +355,13 @@
       tabs.push(['users', 'Kullanıcılar (UID)']);
       if (hasPerm('canBan')) tabs.push(['bans', 'Ban & Hesap Silme']);
       if (hasPerm('canVerify')) tabs.push(['verify', 'Tik & Çerçeve']);
+      if (hasPerm('canVerify')) tabs.push(['roles', 'Site İçi Yetkiler']);
       if (hasPerm('canVipCoins')) tabs.push(['vip', 'VIP & Coin']);
       if (hasPerm('canGifts')) tabs.push(['gifts', 'Hediye Paneli']);
       if (hasPerm('canExplore')) tabs.push(['explore', 'Trend & Yıldız']);
       tabs.push(['songs', 'Altyapılar']);
       if (hasPerm('canReports')) tabs.push(['reports', 'Feedback & Şikayet']);
-      if (hasPerm('canAnnouncement')) tabs.push(['announcement', 'Sistem Duyurusu']);
+      if (hasPerm('canAnnouncement')) tabs.push(['announcement', 'Duyuru & Mesajlar']);
       if (hasPerm('canManageAdmins')) tabs.push(['admins', 'Adminler & Yetki']);
       if (!tabs.some(t => t[0] === adminTab)) adminTab = tabs[0][0];
       const users = state.users || [], perfs = state.performances || [];
@@ -499,45 +506,7 @@
               </div>
             </div>
             <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="text-slate-400 border-b border-white/10"><tr><th class="py-2">10 Haneli UID</th><th>Nick & Ad Soyad</th><th>E-posta</th><th>Yetki / Parlama</th><th>Çevrimiçi (Gerçek)</th><th>İşlem</th></tr></thead><tbody class="divide-y divide-white/5">${list.map(u => `<tr><td class="py-2.5 font-mono font-bold text-orange-400">${escapeHtml(u.uid || 'Atanmadı')}</td><td class="font-bold">@${escapeHtml(u.username)} • ${escapeHtml(u.displayName)}</td><td>${escapeHtml(u.email || 'Kayıt yok')}</td><td><div class="flex flex-wrap gap-1"><button onclick="toggleOfficialAdmin('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.isOfficialAdminAccount ? 'bg-black border border-slate-300 text-white' : 'bg-white/10 text-slate-300'}">${u.isOfficialAdminAccount ? '✓ Resmi Admin' : 'Standart'}</button><button onclick="toggleShinyName('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-300'}">${u.shinyName ? '✨ Parlak: AÇIK' : '✨ Parlak: KAPALI'}</button></div></td><td>${u.isOnline ? `<span class="text-emerald-400 font-bold">🟢 Çevrimiçi${u.privacy && u.privacy.showOnlineStatus === false ? ' (Gizli)' : ''}</span>` : '<span class="text-slate-500">⚫ Çevrimdışı</span>'}</td><td><button onclick="selectedManageUserId='${u.id}'; render();" class="px-2.5 py-1 rounded ${selectedManageUserId===u.id ? 'bg-emerald-600' : 'bg-orange-600'} text-white font-bold text-[11px]">${selectedManageUserId===u.id ? 'Açık' : 'Yönet'}</button></td></tr>`).join('')}</tbody></table></div>
-            ${(() => {
-              const tu = users.find(u => u.id === selectedManageUserId) || (list.length === 1 ? list[0] : null);
-              if (!tu) return '';
-              const flwrs = tu.followers || [], flwng = tu.following || [];
-              return `
-                <div class="bg-[#121217] p-4 rounded-2xl border border-orange-500/40 space-y-4 text-xs">
-                  <div class="flex flex-wrap justify-between items-center gap-2 border-b border-white/10 pb-2">
-                    <div class="font-bold text-sm text-orange-300">Kullanıcı Yönetimi: @${escapeHtml(tu.username)} (UID: ${escapeHtml(String(tu.uid || ''))})</div>
-                    <div class="flex flex-wrap gap-2">
-                      <button onclick="toggleShinyName('${tu.id}')" class="px-3 py-1.5 rounded-lg font-bold ${tu.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-200'}">✨ Parlayan İsim: ${tu.shinyName ? 'AÇIK' : 'KAPALI'}</button>
-                      <button onclick="toggleOfficialAdmin('${tu.id}')" class="px-3 py-1.5 rounded-lg font-bold ${tu.isOfficialAdminAccount ? 'bg-black border border-slate-200 text-white' : 'bg-white/10 text-slate-200'}">🛡️ Resmi Admin Hesabı: ${tu.isOfficialAdminAccount ? 'EVET' : 'HAYIR'}</button>
-                      <button onclick="selectedManageUserId=null; render();" class="px-3 py-1.5 rounded-lg bg-white/10 text-slate-300 font-bold">✕ Kapat</button>
-                    </div>
-                  </div>
-                  <div class="grid sm:grid-cols-4 gap-2 items-end">
-                    <div><label class="text-[11px] text-slate-400">Kullanıcı Adı (ör: ayaz.kilab)</label><input id="admEditUn" value="${escapeHtml(tu.username)}" class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
-                    <div><label class="text-[11px] text-slate-400">Görünen İsim</label><input id="admEditDn" value="${escapeHtml(tu.displayName)}" class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
-                    <div><label class="text-[11px] text-slate-400">E-posta</label><input id="admEditEmail" value="${escapeHtml(tu.email || '')}" class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
-                    <button onclick="adminUpdateUserNames('${tu.id}')" class="px-4 py-2 rounded-lg orange-btn text-white font-bold">Bilgileri Kaydet</button>
-                  </div>
-                  <div class="grid sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
-                    <div class="space-y-1.5">
-                      <div class="font-bold text-slate-300">Takipçiler (${flwrs.length})</div>
-                      <div class="max-h-28 overflow-y-auto space-y-1">
-                        ${flwrs.map(fid => `<div class="flex justify-between items-center bg-[#08080b] px-2.5 py-1 rounded"><span>${escapeHtml(getUserName(fid))}</span><button onclick="adminEditFollow('${tu.id}','removeFollower','${fid}')" class="text-rose-400 font-bold">Çıkar</button></div>`).join('') || '<div class="text-slate-500">Takipçi yok.</div>'}
-                      </div>
-                      <div class="flex gap-1"><input id="addFlwrUid" placeholder="UID veya @nick" class="flex-1 bg-[#08080b] border border-[#272732] rounded px-2 py-1"/><button onclick="adminEditFollow('${tu.id}','addFollower',document.getElementById('addFlwrUid').value)" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">+ Ekle</button></div>
-                    </div>
-                    <div class="space-y-1.5">
-                      <div class="font-bold text-slate-300">Takip Edilenler (${flwng.length})</div>
-                      <div class="max-h-28 overflow-y-auto space-y-1">
-                        ${flwng.map(fid => `<div class="flex justify-between items-center bg-[#08080b] px-2.5 py-1 rounded"><span>${escapeHtml(getUserName(fid))}</span><button onclick="adminEditFollow('${tu.id}','removeFollowing','${fid}')" class="text-rose-400 font-bold">Çıkar</button></div>`).join('') || '<div class="text-slate-500">Takip edilen yok.</div>'}
-                      </div>
-                      <div class="flex gap-1"><input id="addFlwngUid" placeholder="UID veya @nick" class="flex-1 bg-[#08080b] border border-[#272732] rounded px-2 py-1"/><button onclick="adminEditFollow('${tu.id}','addFollowing',document.getElementById('addFlwngUid').value)" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">+ Ekle</button></div>
-                    </div>
-                  </div>
-                </div>
-              `;
-            })}
+            ${renderManageUserPanel(users.find(u => u.id === selectedManageUserId) || (list.length === 1 ? list[0] : null))}
             ${q && list.length === 1 ? (() => {
               const target = list[0];
               const views = (state.profileViews || []).filter(v => Date.now() - v.viewedAt < 30 * 86400000);
@@ -622,17 +591,9 @@
                     <button onclick="grantAllFrames('${matched.id}')" class="px-4 py-2 rounded-xl bg-amber-500 text-black font-bold">👑 Sınırsız Tüm Çerçeveleri Ver</button>
                   </div>
                 </div>
-                <div class="pt-2 border-t border-white/10 space-y-2">
-                  <div class="font-bold text-slate-300">2) Profil Yazıları / Unvanlar (Admin, Haftanın Yıldızı vb.):</div>
-                  <div class="flex flex-wrap gap-2 items-center">
-                    <select id="titleSel" class="flex-1 bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs">
-                      ${TITLES_CATALOG.map(t => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join('')}
-                    </select>
-                    <button onclick="giveTitle('${matched.id}', document.getElementById('titleSel').value)" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">Profil Yazısı Ver</button>
-                    <button onclick="clearTitle('${matched.id}')" class="px-3 py-2 rounded-xl bg-rose-600/80 text-white font-bold">Yazıyı Kaldır</button>
-                    <button onclick="toggleShinyName('${matched.id}')" class="px-4 py-2 rounded-xl bg-slate-700 text-white font-bold">✨ Parlayan İsim: ${matched.shinyName ? 'AÇIK' : 'KAPALI'}</button>
-                  </div>
-                  <div class="text-slate-400">Mevcut Unvan: <strong class="text-white">${escapeHtml(matched.activeTitle || matched.weeklyTitle || 'Yok')}</strong></div>
+                <div class="pt-2 border-t border-white/10 flex flex-wrap gap-2 items-center">
+                  <button onclick="toggleShinyName('${matched.id}')" class="px-4 py-2 rounded-xl bg-slate-700 text-white font-bold">✨ Parlayan İsim: ${matched.shinyName ? 'AÇIK' : 'KAPALI'}</button>
+                  <span class="text-slate-400">Not: Profil yazıları ve site içi rütbeler artık ayrı <strong>Site İçi Yetkiler</strong> sekmesindedir.</span>
                 </div>
               </div>
             ` : `<p class="text-xs text-slate-400">${uidSearch.verify ? 'Bu UID numarasına sahip kullanıcı bulunamadı.' : 'İşlem yapmak için yukarıya 10 haneli UID No yazıp Kullanıcıyı Bul butonuna basın.'}</p>`}
@@ -728,8 +689,76 @@
             </div>
           </div>
         `).join('') : '<p class="text-xs text-slate-400">Henüz şikayet veya feedback yok.</p>'}</div>`;
+      } else if (adminTab === 'roles' && hasPerm('canVerify')) {
+        const matched = findByUid(uidSearch.roles);
+        body.innerHTML = `
+          <div class="space-y-4 max-w-3xl">
+            <h3 class="font-bold text-sm text-orange-300">Site İçi Yetkiler & Profil Yazıları (Tik Kısmından Ayrı)</h3>
+            <p class="text-xs text-slate-400">Buradan 10 haneli UID ile kullanıcının profilinde görünecek rütbe/unvan yazısını ve süresini ayarlayabilirsin. Admin veya Lider Admin verilen hesaplar takip etmeden herkese mesaj atabilir.</p>
+            <div class="flex gap-2">
+              <input id="uidRolesIn" value="${escapeHtml(uidSearch.roles)}" placeholder="10 Haneli UID No girin..." class="flex-1 bg-[#121217] border border-[#272732] rounded-xl px-3.5 py-2.5 text-sm font-mono"/>
+              <button onclick="uidSearch.roles=document.getElementById('uidRolesIn').value; render();" class="px-5 py-2.5 rounded-xl orange-btn text-xs font-bold text-white">Kullanıcıyı Bul</button>
+            </div>
+            ${matched ? `
+              <div class="bg-[#121217] p-4 rounded-2xl border border-orange-500/40 space-y-3 text-xs">
+                <div><strong>${escapeHtml(matched.displayName)}</strong> (@${escapeHtml(matched.username)}) • UID: <span class="font-mono text-orange-300">${escapeHtml(matched.uid)}</span></div>
+                <div class="grid sm:grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[11px] text-slate-400">Profil Yazısı / Rütbe Seç</label>
+                    <select id="roleTitleSel" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 mt-1">
+                      ${TITLES_CATALOG.map(t => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="text-[11px] text-slate-400">Süre Seç</label>
+                    <select id="roleDurSel" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 mt-1">
+                      <option value="7">7 Gün</option>
+                      <option value="14">14 Gün</option>
+                      <option value="30">1 Ay (30 Gün)</option>
+                      <option value="90">3 Ay (90 Gün)</option>
+                      <option value="0">Sınırsız</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="giveTitleWithDuration('${matched.id}', document.getElementById('roleTitleSel').value, Number(document.getElementById('roleDurSel').value))" class="px-4 py-2 rounded-xl orange-btn text-white font-bold">Profil Yazısı / Yetki Ver</button>
+                  <button onclick="clearTitle('${matched.id}')" class="px-4 py-2 rounded-xl bg-rose-600/80 text-white font-bold">Yazıyı Kaldır</button>
+                </div>
+                <div class="text-slate-400">Mevcut Profil Yazısı: <strong class="text-white">${escapeHtml(matched.activeTitle || matched.weeklyTitle || 'Yok')}</strong></div>
+              </div>
+            ` : `<p class="text-xs text-slate-400">${uidSearch.roles ? 'Bu UID bulunamadı.' : 'İşlem yapmak için 10 haneli UID No girin.'}</p>`}
+          </div>
+        `;
       } else if (adminTab === 'announcement' && hasPerm('canAnnouncement')) {
-        body.innerHTML = `<div class="space-y-3 max-w-xl"><h3 class="font-bold text-sm">Sistem Duyurusu</h3><textarea id="annTxt" rows="3" class="w-full bg-[#121217] border border-[#272732] rounded-xl p-3 text-sm">${escapeHtml((state.announcement && state.announcement.text) || '')}</textarea><div class="flex gap-2"><button onclick="state.announcement={text:document.getElementById('annTxt').value.trim(),updatedAt:Date.now()}; saveState(); showToast('Sistem duyurusu yayınlandı!');" class="px-5 py-2 rounded-xl orange-btn text-xs font-bold text-white">Yayınla</button><button onclick="state.announcement={text:'',updatedAt:null}; saveState(); render();" class="px-4 py-2 rounded-xl bg-white/10 text-xs">Kaldır</button></div></div>`;
+        body.innerHTML = `
+          <div class="grid md:grid-cols-2 gap-6">
+            <div class="space-y-3 bg-[#121217] p-4 rounded-2xl border border-white/10">
+              <h3 class="font-bold text-sm text-orange-300">📢 Ana Sayfa Güncel Resmi Duyurusu</h3>
+              <textarea id="annTxt" rows="3" class="w-full bg-[#08080b] border border-[#272732] rounded-xl p-3 text-xs">${escapeHtml((state.announcement && state.announcement.text) || '')}</textarea>
+              <div class="flex gap-2">
+                <button onclick="state.announcement={text:document.getElementById('annTxt').value.trim(),updatedAt:Date.now()}; saveState(); showToast('Sistem duyurusu yayınlandı!');" class="px-4 py-2 rounded-xl orange-btn text-xs font-bold text-white">Yayınla</button>
+                <button onclick="state.announcement={text:'',updatedAt:null}; saveState(); render();" class="px-4 py-2 rounded-xl bg-white/10 text-xs">Kaldır</button>
+              </div>
+            </div>
+            <div class="space-y-3 bg-[#121217] p-4 rounded-2xl border border-white/10">
+              <h3 class="font-bold text-sm text-emerald-300">🤖 Otomatik Hoş Geldin Mesajı (@kilab)</h3>
+              <p class="text-[11px] text-slate-400">Yeni kayıt olan her kullanıcıya @kilab hesabından otomatik giden mesaj metni:</p>
+              <textarea id="autoWelcomeIn" rows="3" class="w-full bg-[#08080b] border border-[#272732] rounded-xl p-3 text-xs">${escapeHtml(state.autoWelcomeText || "KILAB'a hoş geldin! 🎤✨ Uygulamamızda topluluk kurallarına ve diğer kullanıcılara saygıya dikkat edilmelidir. Şarkıların, düetlerin ve eğlencenin tadını çıkar! 🎶🔥")}</textarea>
+              <button onclick="state.autoWelcomeText=document.getElementById('autoWelcomeIn').value.trim(); saveState(); showToast('Otomatik hoş geldin mesajı güncellendi!');" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs font-bold text-white">Hoş Geldin Mesajını Kaydet</button>
+            </div>
+            <div class="md:col-span-2 space-y-3 bg-[#121217] p-4 rounded-2xl border border-white/10">
+              <h3 class="font-bold text-sm text-sky-300">💬 Resmi @kilab Hesabından Kullanıcıya Özel Mesaj Gönder</h3>
+              <p class="text-[11px] text-slate-400">Buradan gönderilen mesaj manuel resmi mesaj sayılır ve kullanıcı bu mesaja yanıt verebilir.</p>
+              <div class="grid sm:grid-cols-3 gap-2">
+                <select id="offMsgTarget" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs">
+                  ${users.filter(u => (u.username||'').toLowerCase() !== 'kilab').map(u => `<option value="${u.id}">UID: ${escapeHtml(u.uid)} • @${escapeHtml(u.username)} (${escapeHtml(u.displayName)})</option>`).join('')}
+                </select>
+                <input id="offMsgText" placeholder="Resmi mesajınızı yazın..." class="sm:col-span-2 bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs"/>
+              </div>
+              <button onclick="sendOfficialMessageFromAdmin()" class="px-5 py-2 rounded-xl orange-btn text-xs font-bold text-white">Resmi Hesaptan Mesaj Gönder</button>
+            </div>
+          </div>
+        `;
       } else if (adminTab === 'admins' && hasPerm('canManageAdmins')) {
         body.innerHTML = `
           <div class="grid md:grid-cols-2 gap-6">
@@ -760,6 +789,93 @@
       lucide.createIcons();
     }
 
+    function renderManageUserPanel(tu) {
+      if (!tu) return '';
+      const flwrs = tu.followers || [], flwng = tu.following || [];
+      let flwrsHtml = flwrs.map(function(fid) {
+        return '<div class="flex justify-between items-center bg-[#08080b] px-2.5 py-1 rounded"><span>' + escapeHtml(getUserName(fid)) + '</span><button onclick="adminEditFollow(\'' + tu.id + '\',\'removeFollower\',\'' + fid + '\')" class="text-rose-400 font-bold">Çıkar</button></div>';
+      }).join('');
+      if (!flwrsHtml) flwrsHtml = '<div class="text-slate-500">Takipçi yok.</div>';
+      let flwngHtml = flwng.map(function(fid) {
+        return '<div class="flex justify-between items-center bg-[#08080b] px-2.5 py-1 rounded"><span>' + escapeHtml(getUserName(fid)) + '</span><button onclick="adminEditFollow(\'' + tu.id + '\',\'removeFollowing\',\'' + fid + '\')" class="text-rose-400 font-bold">Çıkar</button></div>';
+      }).join('');
+      if (!flwngHtml) flwngHtml = '<div class="text-slate-500">Takip edilen yok.</div>';
+
+      return `
+        <div class="bg-[#121217] p-4 rounded-2xl border border-orange-500/40 space-y-4 text-xs">
+          <div class="flex flex-wrap justify-between items-center gap-2 border-b border-white/10 pb-2">
+            <div class="font-bold text-sm text-orange-300">Kullanıcı Yönetimi: @${escapeHtml(tu.username)} (UID: ${escapeHtml(String(tu.uid || ''))})</div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="toggleShinyName('${tu.id}')" class="px-3 py-1.5 rounded-lg font-bold ${tu.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-200'}">✨ Parlayan İsim: ${tu.shinyName ? 'AÇIK' : 'KAPALI'}</button>
+              <button onclick="toggleOfficialAdmin('${tu.id}')" class="px-3 py-1.5 rounded-lg font-bold ${tu.isOfficialAdminAccount ? 'bg-black border border-slate-200 text-white' : 'bg-white/10 text-slate-200'}">🛡️ Resmi Admin Hesabı: ${tu.isOfficialAdminAccount ? 'EVET' : 'HAYIR'}</button>
+              <button onclick="selectedManageUserId=null; render();" class="px-3 py-1.5 rounded-lg bg-white/10 text-slate-300 font-bold">✕ Kapat</button>
+            </div>
+          </div>
+          <div class="grid sm:grid-cols-4 gap-2 items-end">
+            <div><label class="text-[11px] text-slate-400">Kullanıcı Adı (ör: ayaz.kilab)</label><input id="admEditUn" value="${escapeHtml(tu.username)}" class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
+            <div><label class="text-[11px] text-slate-400">Görünen İsim</label><input id="admEditDn" value="${escapeHtml(tu.displayName)}" class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
+            <div><label class="text-[11px] text-slate-400">E-posta (Manuel Ekle/Düzenle)</label><input id="admEditEmail" value="${escapeHtml(tu.email || '')}" placeholder="ornek@mail.com" class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
+            <button onclick="adminUpdateUserNames('${tu.id}')" class="px-4 py-2 rounded-lg orange-btn text-white font-bold">Bilgileri Kaydet</button>
+          </div>
+          <div class="grid sm:grid-cols-3 gap-2 items-end pt-2 border-t border-white/10">
+            <div class="sm:col-span-2"><label class="text-[11px] text-slate-400">Kullanıcıya Yeni Şifre Ata (Giriş Sorunu Kurtarma)</label><input id="admEditPass" type="text" placeholder="Yeni şifre yazın..." class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
+            <button onclick="adminSetUserAuth('${tu.id}')" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold">E-posta & Şifreyi Kaydet</button>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+            <div class="space-y-1.5">
+              <div class="font-bold text-slate-300">Takipçiler (${flwrs.length})</div>
+              <div class="max-h-28 overflow-y-auto space-y-1">${flwrsHtml}</div>
+              <div class="flex gap-1"><input id="addFlwrUid" placeholder="UID veya @nick" class="flex-1 bg-[#08080b] border border-[#272732] rounded px-2 py-1"/><button onclick="adminEditFollow('${tu.id}','addFollower',document.getElementById('addFlwrUid').value)" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">+ Ekle</button></div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="font-bold text-slate-300">Takip Edilenler (${flwng.length})</div>
+              <div class="max-h-28 overflow-y-auto space-y-1">${flwngHtml}</div>
+              <div class="flex gap-1"><input id="addFlwngUid" placeholder="UID veya @nick" class="flex-1 bg-[#08080b] border border-[#272732] rounded px-2 py-1"/><button onclick="adminEditFollow('${tu.id}','addFollowing',document.getElementById('addFlwngUid').value)" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">+ Ekle</button></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    async function adminSetUserAuth(uid) {
+      const u = (state.users || []).find(x => x.id === uid); if (!u) return;
+      const em = (document.getElementById('admEditEmail').value || '').trim().toLowerCase();
+      const pw = (document.getElementById('admEditPass').value || '').trim();
+      if (em) u.email = em;
+      saveState();
+      try {
+        const res = await fetch(SERVER_API + '/api/admin/set-user-auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: uid, email: em, newPassword: pw })
+        });
+        const d = await res.json();
+        if (d.ok) showToast('E-posta ve şifre sunucuya kaydedildi!');
+        else showToast(d.error || 'Kayıt hatası');
+      } catch (e) { showToast('Sunucuya bağlanılamadı'); }
+      render();
+    }
+    async function sendOfficialMessageFromAdmin() {
+      const toUserId = document.getElementById('offMsgTarget').value;
+      const text = (document.getElementById('offMsgText').value || '').trim();
+      if (!toUserId || !text) { showToast('Kullanıcı seçin ve mesaj yazın!'); return; }
+      try {
+        const res = await fetch(SERVER_API + '/api/admin/send-official-message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ toUserId, text })
+        });
+        const d = await res.json();
+        if (d.ok) { document.getElementById('offMsgText').value = ''; showToast('Resmi @kilab mesajı gönderildi!'); }
+        else showToast(d.error || 'Gönderilemedi');
+      } catch (e) { showToast('Sunucu hatası'); }
+    }
+    function giveTitleWithDuration(uid, tid, days) {
+      const u = state.users.find(x => x.id === uid), t = TITLES_CATALOG.find(x => x.id === tid);
+      if (!u || !t) return;
+      u.activeTitle = t.title;
+      u.titleExpiresAt = days > 0 ? (Date.now() + days * 86400000) : null;
+      saveState(); render(); showToast(days > 0 ? `${t.title} (${days} gün) verildi!` : `${t.title} (Sınırsız) verildi!`);
+    }
     function banUserDays(uid, days) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
       u.banned = true;
