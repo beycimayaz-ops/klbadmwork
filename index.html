@@ -107,11 +107,35 @@
       try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) { const p = JSON.parse(raw); if (p && p.users) return p; } } catch (e) {}
       return getSeedState();
     }
+    const API_BASE_KEY = 'kilab_admin_api_base_v1';
+    function getApiBase() { try { return (localStorage.getItem(API_BASE_KEY) || '').trim().replace(/\/$/, ''); } catch (e) { return ''; } }
+    function setApiBase(url) { try { localStorage.setItem(API_BASE_KEY, (url || '').trim().replace(/\/$/, '')); } catch (e) {} syncFromRemote(true); }
     let state = loadState();
     function saveState() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       if (syncChannel) syncChannel.postMessage({ type: 'state_updated' });
+      const base = getApiBase();
+      if (base) {
+        fetch(base + '/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state }) }).catch(() => {});
+      }
     }
+    async function syncFromRemote(manual = false) {
+      const base = getApiBase();
+      if (!base) return;
+      try {
+        const res = await fetch(base + '/api/state');
+        const data = await res.json();
+        if (data && data.ok && data.state) {
+          state = data.state;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          if (manual) showToast('Ana site sunucusuna bağlanıldı ve veriler çekildi!');
+          if (currentAdmin) render();
+        } else if (manual) showToast('Sunucuya bağlanıldı (Henüz kayıtlı veri yok).');
+      } catch (e) {
+        if (manual) showToast('Sunucuya ulaşılamadı! Ana site URL adresini kontrol edin.');
+      }
+    }
+    setInterval(() => { if (currentAdmin && getApiBase()) syncFromRemote(false); }, 4000);
     window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) { state = loadState(); if (currentAdmin) render(); } });
 
     function hasPerm(k) { return currentAdmin && (currentAdmin.isTeamLeader || currentAdmin.unlimited || (currentAdmin.perms && currentAdmin.perms[k])); }
@@ -268,7 +292,7 @@
           admins = loadAdmins();
           const u = document.getElementById('admUser').value.trim().toLowerCase(), p = document.getElementById('admPass').value, pin = document.getElementById('admPin').value.trim();
           const f = admins.find(a => a.user.toLowerCase() === u && a.pass === p && a.pin === pin);
-          if (f) { currentAdmin = f; state = loadState(); render(); } else showToast('Admin bilgileri hatalı!');
+          if (f) { currentAdmin = f; state = loadState(); syncFromRemote(false); render(); } else showToast('Admin bilgileri hatalı!');
         };
         return;
       }
@@ -297,6 +321,12 @@
               <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-300 font-semibold">🛡️ KVKK: Özel mesajlar gizlidir</span>
               <button onclick="exitStealthRoom(); currentAdmin=null; render();" class="px-4 py-2 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold">Çıkış Yap</button>
             </div>
+          </div>
+          <div class="glass rounded-2xl p-3.5 flex flex-wrap items-center gap-2 text-xs border border-orange-500/25">
+            <span class="font-bold text-orange-300">🔗 Ana Site Sunucu Bağlantısı:</span>
+            <input id="apiBaseIn" value="${escapeHtml(getApiBase())}" placeholder="Ana sitenin Render adresi (ör: https://kilab.onrender.com)" class="flex-1 min-w-[220px] bg-[#121217] border border-[#272732] rounded-xl px-3 py-1.5 text-xs"/>
+            <button onclick="setApiBase(document.getElementById('apiBaseIn').value)" class="px-4 py-1.5 rounded-xl orange-btn text-white font-bold">Bağlan & Senkronize Et</button>
+            <span class="text-[11px] ${getApiBase() ? 'text-emerald-400 font-bold' : 'text-amber-300'}">${getApiBase() ? '● Bağlı (' + users.length + ' üye)' : '● Bağlı Değil (Ana site adresini gir)'}</span>
           </div>
           <div class="flex flex-wrap gap-2">${tabs.map(([id, lbl]) => `<button onclick="exitStealthRoom(); adminTab='${id}'; render();" class="px-4 py-2 rounded-xl text-xs font-bold ${adminTab === id ? 'orange-btn text-white' : 'bg-[#121217] border border-[#272732] text-slate-300'}">${lbl}</button>`).join('')}</div>
           <div id="tabBody" class="glass rounded-2xl p-5"></div>
@@ -402,8 +432,8 @@
           </div>
         `;
       } else if (adminTab === 'users') {
-        const q = (uidSearch.users || '').trim();
-        const list = q ? users.filter(u => String(u.uid) === q) : users;
+        const q = (uidSearch.users || '').trim().toLowerCase();
+        const list = q ? users.filter(u => String(u.uid) === q || (u.username||'').toLowerCase().includes(q) || (u.displayName||'').toLowerCase().includes(q) || (u.email||'').toLowerCase().includes(q)) : users;
         body.innerHTML = `
           <div class="space-y-4">
             <div class="flex flex-wrap gap-2 items-center justify-between">
