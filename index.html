@@ -554,7 +554,7 @@
                 ${q ? `<button onclick="uidSearch.users=''; render();" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs">Tümü</button>` : ''}
               </div>
             </div>
-            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="text-slate-400 border-b border-white/10"><tr><th class="py-2">10 Haneli UID</th><th>Nick & Ad Soyad</th><th>E-posta</th><th>Yetki / Parlama</th><th>Çevrimiçi (Gerçek)</th><th>İşlem</th></tr></thead><tbody class="divide-y divide-white/5">${list.map(u => `<tr><td class="py-2.5 font-mono font-bold text-orange-400">${escapeHtml(u.uid || 'Atanmadı')}</td><td class="font-bold">@${escapeHtml(u.username)} • ${escapeHtml(u.displayName)}</td><td>${escapeHtml(u.email || 'Kayıt yok')}</td><td><div class="flex flex-wrap gap-1"><button onclick="toggleOfficialAdmin('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.isOfficialAdminAccount ? 'bg-black border border-slate-300 text-white' : 'bg-white/10 text-slate-300'}">${u.isOfficialAdminAccount ? '✓ Resmi Admin' : 'Standart'}</button><button onclick="toggleShinyName('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-300'}">${u.shinyName ? '✨ Parlak: AÇIK' : '✨ Parlak: KAPALI'}</button></div></td><td>${u.isOnline ? `<span class="text-emerald-400 font-bold">🟢 Çevrimiçi${u.privacy && u.privacy.showOnlineStatus === false ? ' (Gizli)' : ''}</span>` : '<span class="text-slate-500">⚫ Çevrimdışı</span>'}</td><td><button onclick="selectedManageUserId='${u.id}'; render();" class="px-2.5 py-1 rounded ${selectedManageUserId===u.id ? 'bg-emerald-600' : 'bg-orange-600'} text-white font-bold text-[11px]">${selectedManageUserId===u.id ? 'Açık' : 'Yönet'}</button></td></tr>`).join('')}</tbody></table></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="text-slate-400 border-b border-white/10"><tr><th class="py-2">10 Haneli UID</th><th>Nick & Ad Soyad</th><th>E-posta & IP</th><th>Yetki / Parlama</th><th>Çevrimiçi (Gerçek)</th><th>İşlem</th></tr></thead><tbody class="divide-y divide-white/5">${list.map(u => `<tr><td class="py-2.5 font-mono font-bold text-orange-400">${escapeHtml(u.uid || 'Atanmadı')}</td><td class="font-bold">@${escapeHtml(u.username)} • ${escapeHtml(u.displayName)}</td><td>${escapeHtml(u.email || 'Kayıt yok')}</td><td><div class="flex flex-wrap gap-1"><button onclick="toggleOfficialAdmin('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.isOfficialAdminAccount ? 'bg-black border border-slate-300 text-white' : 'bg-white/10 text-slate-300'}">${u.isOfficialAdminAccount ? '✓ Resmi Admin' : 'Standart'}</button><button onclick="toggleShinyName('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-300'}">${u.shinyName ? '✨ Parlak: AÇIK' : '✨ Parlak: KAPALI'}</button></div></td><td>${u.isOnline ? `<span class="text-emerald-400 font-bold">🟢 Çevrimiçi${u.privacy && u.privacy.showOnlineStatus === false ? ' (Gizli)' : ''}</span>` : '<span class="text-slate-500">⚫ Çevrimdışı</span>'}</td><td><button onclick="selectedManageUserId='${u.id}'; render();" class="px-2.5 py-1 rounded ${selectedManageUserId===u.id ? 'bg-emerald-600' : 'bg-orange-600'} text-white font-bold text-[11px]">${selectedManageUserId===u.id ? 'Açık' : 'Yönet'}</button></td></tr>`).join('')}</tbody></table></div>
             ${renderManageUserPanel(users.find(u => u.id === selectedManageUserId) || (list.length === 1 ? list[0] : null))}
             ${q && list.length === 1 ? (() => {
               const target = list[0];
@@ -722,12 +722,14 @@
         body.innerHTML = `<div class="space-y-2"><h3 class="font-bold text-sm">Keşfet: Trendler & Haftanın Yıldızları Seçimi</h3>${perfs.map(p => `<div class="bg-[#121217] p-3 rounded-xl text-xs flex flex-wrap justify-between items-center gap-2"><span>${escapeHtml(p.caption)} (${p.listens} dinlenme)</span><div class="flex gap-2"><button onclick="toggleFeatured('featuredTrendIds','${p.id}')" class="px-3 py-1 rounded ${(state.featuredTrendIds || []).includes(p.id) ? 'orange-btn text-white' : 'bg-white/10'}">Trendlere Sabitle</button><button onclick="toggleFeatured('featuredStarIds','${p.id}')" class="px-3 py-1 rounded ${(state.featuredStarIds || []).includes(p.id) ? 'bg-amber-500 text-black font-bold' : 'bg-white/10'}">Haftanın Yıldızı Yap</button></div></div>`).join('')}</div>`;
       } else if (adminTab === 'reports' && hasPerm('canReports')) {
         const allReps = state.reports || [];
+        const isClosedRep = r => r.status === 'Çözüldü' || r.status === 'Kapatıldı';
         const cats = [
-          ['feedback', '💬 Feedback / İstek', r => (r.targetType || '').includes('Feedback')],
-          ['user', '👤 Kullanıcı Şikayetleri', r => r.targetType === 'Kullanıcı'],
-          ['live', '🔴 Canlı Yayın Şikayetleri', r => r.targetType === 'Canlı Yayın'],
-          ['voice', '🎙️ Sesli Oda Şikayetleri', r => r.targetType === 'Sesli Oda'],
-          ['perf', '🎵 Kayıt Şikayetleri', r => r.targetType === 'Kayıt']
+          ['feedback', '💬 Feedback / İstek', r => !isClosedRep(r) && (r.targetType || '').includes('Feedback')],
+          ['user', '👤 Kullanıcı Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Kullanıcı'],
+          ['live', '🔴 Canlı Yayın Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Canlı Yayın'],
+          ['voice', '🎙️ Sesli Oda Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Sesli Oda'],
+          ['perf', '🎵 Kayıt Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Kayıt'],
+          ['archive', '📦 Şikayet Arşivi', r => isClosedRep(r)]
         ];
         const activeCat = cats.find(c => c[0] === reportSubTab) || cats[0];
         const filteredReps = allReps.filter(activeCat[2]);
@@ -737,24 +739,42 @@
               ${cats.map(([cid, lbl, fn]) => `<button onclick="reportSubTab='${cid}'; render();" class="px-3.5 py-2 rounded-xl text-xs font-bold ${reportSubTab===cid ? 'orange-btn text-white' : 'bg-[#121217] border border-[#272732] text-slate-300'}">${lbl} (${allReps.filter(fn).length})</button>`).join('')}
             </div>
             <div class="space-y-3">
-              ${filteredReps.length ? filteredReps.map(r => `
+              ${filteredReps.length ? filteredReps.map(r => {
+                const closed = isClosedRep(r);
+                const threadItems = (r.thread && r.thread.length) ? r.thread : [
+                  { sender: 'user', text: r.detail || r.reason || '', time: r.createdAt || '' },
+                  ...(r.adminReply ? [{ sender: 'admin', text: r.adminReply, time: r.repliedAt || '' }] : []),
+                  ...(r.userFollowUp ? [{ sender: 'user', text: r.userFollowUp, time: '' }] : [])
+                ];
+                return `
                 <div class="bg-[#121217] p-4 rounded-xl border border-[#272732] text-xs space-y-2.5">
                   <div class="flex flex-wrap justify-between items-start gap-2">
                     <div>
                       <strong class="text-rose-300">[${escapeHtml(r.targetType)}] ${escapeHtml(r.reason)}</strong>
-                      <div class="text-slate-400 mt-0.5">${escapeHtml(r.detail)}</div>
-                      <div class="text-[11px] text-slate-500 mt-1">Gönderen: ${escapeHtml(getUserName(r.reporterId))} • Tarih: ${escapeHtml(r.createdAt || '')}</div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">Gönderen: ${escapeHtml(getUserName(r.reporterId))} • Tarih: ${escapeHtml(r.createdAt || '')}</div>
                     </div>
-                    <button onclick="const x=state.reports.find(i=>i.id==='${r.id}'); x.status=x.status==='Bekliyor'?'Çözüldü':'Bekliyor'; saveState(); render();" class="px-3 py-1 rounded ${r.status==='Çözüldü'?'bg-emerald-600':(r.status==='Kapatıldı'?'bg-slate-700':'bg-amber-600')} text-white font-bold">${escapeHtml(r.status)}</button>
+                    <span class="px-3 py-1 rounded ${r.status==='Çözüldü'?'bg-emerald-600':(r.status==='Kapatıldı'?'bg-slate-700':(r.status==='Yanıtlandı'?'bg-sky-600':'bg-amber-600'))} text-white font-bold">${escapeHtml(r.status)}</span>
                   </div>
-                  ${r.adminReply ? `<div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-2.5 text-emerald-200"><strong>KILAB Şikayet Sistemi Yanıtı:</strong> ${escapeHtml(r.adminReply)}</div>` : ''}
-                  ${r.userFollowUp ? `<div class="bg-orange-500/10 border border-orange-400/30 rounded-lg p-2.5 text-orange-200"><strong>Kullanıcının Cevabı:</strong> ${escapeHtml(r.userFollowUp)}</div>` : ''}
-                  <div class="flex gap-2">
-                    <input id="repReply_${r.id}" placeholder="Kullanıcıya yanıt yaz..." class="flex-1 bg-[#08080b] border border-[#272732] rounded-lg px-3 py-1.5 text-xs"/>
-                    <button onclick="replyToReport('${r.id}')" class="px-3.5 py-1.5 rounded-lg orange-btn text-white font-bold">Yanıtla & Çözüldü İşaretle</button>
+                  <div class="space-y-1.5">
+                    ${threadItems.map(t => t.sender === 'admin'
+                      ? `<div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-2.5 text-emerald-200"><strong>KILAB Şikayet Sistemi:</strong> ${escapeHtml(t.text)} <span class="text-[10px] text-slate-400">${escapeHtml(t.time || '')}</span></div>`
+                      : (t.sender === 'system'
+                        ? `<div class="text-[11px] text-slate-400 italic">${escapeHtml(t.text)}</div>`
+                        : `<div class="bg-[#08080b] border border-white/10 rounded-lg p-2.5 text-slate-200"><strong>Kullanıcı:</strong> ${escapeHtml(t.text)} <span class="text-[10px] text-slate-400">${escapeHtml(t.time || '')}</span></div>`
+                      )
+                    ).join('')}
                   </div>
-                </div>
-              `).join('') : '<p class="text-xs text-slate-400">Bu kategoride henüz kayıt yok.</p>'}
+                  ${closed ? `
+                    <div class="bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-slate-400 font-bold">🔒 Bu şikayet kapanmıştır. (Cevap verilemez)</div>
+                  ` : `
+                    <div class="flex flex-wrap gap-2 pt-1">
+                      <input id="repReply_${r.id}" placeholder="Kullanıcıya yanıt yaz..." class="flex-1 bg-[#08080b] border border-[#272732] rounded-lg px-3 py-1.5 text-xs"/>
+                      <button onclick="replyToReport('${r.id}')" class="px-3.5 py-1.5 rounded-lg orange-btn text-white font-bold">Yanıtla</button>
+                      <button onclick="resolveReport('${r.id}')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Çözüldü (Kapat)</button>
+                    </div>
+                  `}
+                </div>`;
+              }).join('') : '<p class="text-xs text-slate-400">Bu kategoride kayıt yok.</p>'}
             </div>
           </div>
         `;
@@ -830,23 +850,36 @@
         `;
       } else if (adminTab === 'multi') {
         const matched = findByUid(uidSearch.multi);
-        const linked = matched ? users.filter(u => u.id !== matched.id && ((matched.deviceId && u.deviceId === matched.deviceId) || (matched.ip && u.ip === matched.ip))) : [];
+        const getDevs = u => new Set([...(u.deviceHistory || []), ...(u.deviceId ? [u.deviceId] : [])].filter(Boolean));
+        const getIps = u => new Set([...(u.ipHistory || []), ...(u.lastIp ? [u.lastIp] : []), ...(u.ip ? [u.ip] : [])].filter(Boolean));
+        const mDevs = matched ? getDevs(matched) : new Set();
+        const mIps = matched ? getIps(matched) : new Set();
+        const linked = matched ? users.filter(u => {
+          if (u.id === matched.id) return false;
+          const uDevs = getDevs(u), uIps = getIps(u);
+          for (const d of mDevs) if (uDevs.has(d)) return true;
+          for (const p of mIps) if (uIps.has(p)) return true;
+          return false;
+        }) : [];
         body.innerHTML = `
           <div class="space-y-4 max-w-3xl">
             <h3 class="font-bold text-sm text-orange-300">📱 Çoklu Hesap Tespiti (Telefon / Cihaz & IP)</h3>
             <p class="text-xs text-slate-400">Herhangi bir hesabın 10 haneli UID numarasını girdiğinde, aynı cihazdan (Device ID) veya aynı IP üzerinden açılmış diğer tüm hesaplar listelenir.</p>
             <div class="flex gap-2">
               <input id="uidMultiIn" value="${escapeHtml(uidSearch.multi)}" placeholder="10 Haneli UID No girin..." class="flex-1 bg-[#121217] border border-[#272732] rounded-xl px-3.5 py-2.5 text-sm font-mono"/>
-              <button onclick="uidSearch.multi=document.getElementById('uidMultiIn').value; render();" class="px-5 py-2.5 rounded-xl orange-btn text-xs font-bold text-white">Cihazı Tara</button>
+              <button onclick="uidSearch.multi=document.getElementById('uidMultiIn').value; render();" class="px-5 py-2.5 rounded-xl orange-btn text-xs font-bold text-white">Cihaz & IP Tara</button>
             </div>
             ${matched ? `
               <div class="bg-[#121217] p-4 rounded-2xl border border-orange-500/40 space-y-3 text-xs">
-                <div><strong>${escapeHtml(matched.displayName)}</strong> (@${escapeHtml(matched.username)}) • Cihaz: <span class="font-mono text-amber-300">${escapeHtml(matched.deviceId || '-')}</span> • IP: <span class="font-mono text-rose-300">${escapeHtml(matched.ip || '-')}</span></div>
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                  <div><strong>${escapeHtml(matched.displayName)}</strong> (@${escapeHtml(matched.username)}) • Cihaz: <span class="font-mono text-amber-300">${escapeHtml(matched.deviceId || '-')}</span> • IP: <span class="font-mono text-rose-300">${escapeHtml(matched.lastIp || matched.ip || '-')}</span></div>
+                  ${(matched.lastIp || matched.ip) ? `<button onclick="banDeviceAndIP('${escapeHtml(matched.lastIp || matched.ip)}', '${escapeHtml(matched.deviceId || '')}')" class="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">IP & Cihaz Banla</button>` : ''}
+                </div>
                 <div class="font-bold text-slate-200">Aynı Telefon / IP Üzerinden Açılan Diğer Hesaplar (${linked.length}):</div>
                 <div class="space-y-1.5">
                   ${linked.length ? linked.map(lu => `
-                    <div class="flex justify-between items-center bg-[#08080b] px-3 py-2 rounded-xl border border-rose-500/30">
-                      <span><strong>${escapeHtml(lu.displayName)}</strong> (@${escapeHtml(lu.username)}) • UID: <span class="font-mono text-orange-300">${escapeHtml(lu.uid)}</span></span>
+                    <div class="flex flex-wrap justify-between items-center gap-2 bg-[#08080b] px-3 py-2 rounded-xl border border-rose-500/30">
+                      <span><strong>${escapeHtml(lu.displayName)}</strong> (@${escapeHtml(lu.username)}) • UID: <span class="font-mono text-orange-300">${escapeHtml(lu.uid)}</span> • IP: <span class="font-mono text-rose-300">${escapeHtml(lu.lastIp || lu.ip || '-')}</span></span>
                       <span class="text-slate-400">${escapeHtml(lu.email || '-')}</span>
                     </div>
                   `).join('') : '<p class="text-emerald-400">Bu cihaz veya IP ile açılmış başka hesap tespit edilmedi.</p>'}
@@ -930,7 +963,7 @@
       return `
         <div class="bg-[#121217] p-4 rounded-2xl border border-orange-500/40 space-y-4 text-xs">
           <div class="flex flex-wrap justify-between items-center gap-2 border-b border-white/10 pb-2">
-            <div class="font-bold text-sm text-orange-300">Kullanıcı Yönetimi: @${escapeHtml(tu.username)} (UID: ${escapeHtml(String(tu.uid || ''))})</div>
+            <div class="font-bold text-sm text-orange-300">Kullanıcı Yönetimi: @${escapeHtml(tu.username)} (UID: ${escapeHtml(String(tu.uid || ''))} • IP: <span class="font-mono text-rose-300">${escapeHtml(tu.lastIp || tu.ip || 'Yok')}</span>)</div>
             <div class="flex flex-wrap gap-2">
               <button onclick="toggleShinyName('${tu.id}')" class="px-3 py-1.5 rounded-lg font-bold ${tu.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-200'}">✨ Parlayan İsim: ${tu.shinyName ? 'AÇIK' : 'KAPALI'}</button>
               <button onclick="toggleOfficialAdmin('${tu.id}')" class="px-3 py-1.5 rounded-lg font-bold ${tu.isOfficialAdminAccount ? 'bg-black border border-slate-200 text-white' : 'bg-white/10 text-slate-200'}">🛡️ Resmi Admin Hesabı: ${tu.isOfficialAdminAccount ? 'EVET' : 'HAYIR'}</button>
@@ -969,7 +1002,7 @@
       if (em) u.email = em;
       saveState();
       try {
-        const res = await fetch(SERVER_API + '/api/admin/set-user-auth', {
+        const res = await fetch((getApiBase() || 'https://kilab.onrender.com') + '/api/admin/set-user-auth', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ userId: uid, email: em, newPassword: pw })
@@ -985,7 +1018,7 @@
       const text = (document.getElementById('offMsgText').value || '').trim();
       if (!toUserId || !text) { showToast('Kullanıcı seçin ve mesaj yazın!'); return; }
       try {
-        const res = await fetch(SERVER_API + '/api/admin/send-official-message', {
+        const res = await fetch((getApiBase() || 'https://kilab.onrender.com') + '/api/admin/send-official-message', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ toUserId, text })
@@ -1052,14 +1085,41 @@
     }
     function replyToReport(rid) {
       const r = (state.reports || []).find(i => i.id === rid);
+      if (!r) return;
+      if (r.status === 'Çözüldü' || r.status === 'Kapatıldı') { showToast('Bu şikayet kapanmıştır, cevap verilemez.'); return; }
       const inp = document.getElementById('repReply_' + rid);
       const txt = inp ? inp.value.trim() : '';
-      if (!r || !txt) { showToast('Lütfen bir yanıt yazın.'); return; }
+      if (!txt) { showToast('Lütfen bir yanıt yazın.'); return; }
+      const nowStr = new Date().toLocaleString('tr-TR');
+      r.thread = r.thread || [{ sender: 'user', text: r.detail || r.reason || '', time: r.createdAt || nowStr }];
+      r.thread.push({ sender: 'admin', text: txt, time: nowStr });
       r.adminReply = txt;
+      r.status = 'Yanıtlandı';
+      r.repliedAt = nowStr;
+      state.notifications = state.notifications || [];
+      if (r.reporterId && r.reporterId !== 'misafir') {
+        state.notifications.unshift({
+          id: 'n_rep_' + Date.now(),
+          toUserId: r.reporterId,
+          text: '🛡️ KILAB Şikayet Sistemi şikayetine/feedbackine yanıt verdi. Mesajlar bölümünden görebilirsin.',
+          icon: '🛡️',
+          createdAt: nowStr,
+          read: false
+        });
+      }
+      saveState(); render(); showToast('Yanıt kullanıcıya iletildi ve bildirim gönderildi!');
+    }
+    function resolveReport(rid) {
+      const r = (state.reports || []).find(i => i.id === rid);
+      if (!r) return;
+      const nowStr = new Date().toLocaleString('tr-TR');
+      r.thread = r.thread || [{ sender: 'user', text: r.detail || r.reason || '', time: r.createdAt || nowStr }];
+      if (r.status !== 'Çözüldü' && r.status !== 'Kapatıldı') {
+        r.thread.push({ sender: 'system', text: 'Bu şikayet kapanmıştır.', time: nowStr });
+      }
       r.status = 'Çözüldü';
-      r.repliedAt = new Date().toLocaleString('tr-TR');
-
-      saveState(); render(); showToast('Yanıt kullanıcıya iletildi ve çözüldü işaretlendi!');
+      r.resolvedAt = nowStr;
+      saveState(); render(); showToast('Şikayet çözüldü olarak kapatıldı ve arşive taşındı!');
     }
     function giveVip(uid, days, plan = null) { const u = state.users.find(x => x.id === uid); if (u) { u.vipExpiresAt = Date.now() + days * 86400000; u.vipPlan = plan || (days >= 365 ? 'yearly' : 'monthly'); saveState(); render(); showToast(plan==='unlimited' ? '♾️ Sınırsız VIP tanımlandı!' : 'VIP tanımlandı!'); } }
     function revokeVip(id) { const u=(state.users||[]).find(x=>x.id===id); if(u){ u.vipExpiresAt=0; u.vipPlan='none'; saveState(); showToast('VIP kaldırıldı.'); render(); } }
