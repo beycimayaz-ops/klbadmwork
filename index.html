@@ -36,7 +36,7 @@
       { id: 'g12', name: 'Altın Şato', icon: '🏰', cost: 5000 },
       { id: 'kilab_badge', name: 'KILAB Resmi Arma (Adminin Verdiği Özel Hediye)', icon: '🛡️', cost: 0, adminOnly: true },
       { id: 'kilab_star', name: 'KILAB Süper Yıldız (Adminin Verdiği Özel Hediye)', icon: '🔥', cost: 0, adminOnly: true },
-      { id: 'kilab_seal', name: 'KILAB Kurucu Mührü (Adminin Verdiği Özel Hediye)', icon: '💠', cost: 0, adminOnly: true }
+      { id: 'kilab_seal', name: 'KILAB Resmi Hesap Çok Beğendi (Adminin Verdiği Özel Hediye)', icon: '💠', cost: 0, adminOnly: true }
     ];
 
     const FRAMES_CATALOG = [
@@ -729,6 +729,8 @@
           ['live', '🔴 Canlı Yayın Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Canlı Yayın'],
           ['voice', '🎙️ Sesli Oda Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Sesli Oda'],
           ['perf', '🎵 Kayıt Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Kayıt'],
+          ['guest_support', '🔑 Girişsiz Destek', r => !isClosedRep(r) && r.targetType === 'Girişsiz Destek'],
+          ['mail_support', '📧 Mail Destek', r => !isClosedRep(r) && r.targetType === 'Mail Destek'],
           ['archive', '📦 Şikayet Arşivi', r => isClosedRep(r)]
         ];
         const activeCat = cats.find(c => c[0] === reportSubTab) || cats[0];
@@ -751,7 +753,7 @@
                   <div class="flex flex-wrap justify-between items-start gap-2">
                     <div>
                       <strong class="text-rose-300">[${escapeHtml(r.targetType)}] ${escapeHtml(r.reason)}</strong>
-                      <div class="text-[11px] text-slate-500 mt-0.5">Gönderen: ${escapeHtml(getUserName(r.reporterId))} • Tarih: ${escapeHtml(r.createdAt || '')}</div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">Gönderen: ${escapeHtml(r.reporterId === 'misafir' ? 'Misafir' : getUserName(r.reporterId))}${r.contactEmail ? ` • E-posta: <span class="text-orange-300 font-bold">${escapeHtml(r.contactEmail)}</span>` : ''} • Tarih: ${escapeHtml(r.createdAt || '')}</div>
                     </div>
                     <span class="px-3 py-1 rounded ${r.status==='Çözüldü'?'bg-emerald-600':(r.status==='Kapatıldı'?'bg-slate-700':(r.status==='Yanıtlandı'?'bg-sky-600':'bg-amber-600'))} text-white font-bold">${escapeHtml(r.status)}</span>
                   </div>
