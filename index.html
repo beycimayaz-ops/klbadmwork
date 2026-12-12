@@ -66,22 +66,9 @@
       ['canManageAdmins', 'Admin Ekleme & Yetki']
     ];
 
-    function loadAdmins() {
-      try {
-        const raw = localStorage.getItem(ADMINS_KEY);
-        if (raw) { const p = JSON.parse(raw); if (Array.isArray(p) && p.length) return p; }
-      } catch (e) {}
-      return [{
-        id: 'adm_tl', user: 'ayaz@kilab.tl', displayName: 'Ayaz (Team Leader)',
-        pass: 'kilabtladminjaga-53', pin: '7851', isTeamLeader: true, unlimited: true,
-        linkedSiteUserId: null, adminType: 'Kurucu (TL)',
-        perms: { canBan: true, canVerify: true, canVipCoins: true, canGifts: true, canExplore: true, canSpyRooms: true, canReports: true, canAnnouncement: true, canManageAdmins: true }
-      }];
-    }
-    let admins = loadAdmins();
-    function saveAdmins() { try { localStorage.setItem(ADMINS_KEY, JSON.stringify(admins)); } catch (e) {} }
+    let admins = [];
 
-    let currentAdmin = null, adminTab = 'rooms';
+    let currentAdmin = null, adminTab = 'rooms', adminToken = '', roomSearchQuery = '';
     let enteredRoomId = null, enteredRoomKind = null, roomAudioTimer = null, roomAudioCtx = null;
     let ghostMicActive = false, ghostMicStream = null, ghostMicSource = null;
     let uidSearch = { users: '', ban: '', verify: '', vip: '', gift: '' };
@@ -281,18 +268,32 @@
                 <h1 class="text-2xl font-black mt-3 tracking-tight">KILAB ADMİN</h1>
                 <p class="text-xs text-slate-400">Yetkili Giriş Paneli</p>
               </div>
-              <input id="admUser" placeholder="Admin Kullanıcı Adı" class="w-full bg-[#121217] border border-[#272732] rounded-xl px-4 py-2.5 text-sm"/>
-              <input id="admPass" type="password" placeholder="Şifre" class="w-full bg-[#121217] border border-[#272732] rounded-xl px-4 py-2.5 text-sm"/>
-              <input id="admPin" type="password" placeholder="Güvenlik PIN" class="w-full bg-[#121217] border border-[#272732] rounded-xl px-4 py-2.5 text-sm"/>
+              <input id="admUser" placeholder="Admin Kullanıcı Adı" onkeydown="if(event.key==='Enter')document.getElementById('admLoginBtn').click()" class="w-full bg-[#121217] border border-[#272732] rounded-xl px-4 py-2.5 text-sm"/>
+              <input id="admPass" type="password" placeholder="Şifre" onkeydown="if(event.key==='Enter')document.getElementById('admLoginBtn').click()" class="w-full bg-[#121217] border border-[#272732] rounded-xl px-4 py-2.5 text-sm"/>
+              <input id="admPin" type="password" placeholder="Güvenlik PIN" onkeydown="if(event.key==='Enter')document.getElementById('admLoginBtn').click()" class="w-full bg-[#121217] border border-[#272732] rounded-xl px-4 py-2.5 text-sm"/>
               <button id="admLoginBtn" class="w-full py-3 rounded-xl orange-btn text-sm font-bold text-white">Giriş Yap</button>
             </div>
           </div>
         `;
-        document.getElementById('admLoginBtn').onclick = () => {
-          admins = loadAdmins();
-          const u = document.getElementById('admUser').value.trim().toLowerCase(), p = document.getElementById('admPass').value, pin = document.getElementById('admPin').value.trim();
-          const f = admins.find(a => a.user.toLowerCase() === u && a.pass === p && a.pin === pin);
-          if (f) { currentAdmin = f; state = loadState(); syncFromRemote(false); render(); } else showToast('Admin bilgileri hatalı!');
+        document.getElementById('admLoginBtn').onclick = async () => {
+          const user = document.getElementById('admUser').value.trim(), pass = document.getElementById('admPass').value.trim(), pin = document.getElementById('admPin').value.trim();
+          if (!user || !pass || !pin) { showToast('Tüm alanları doldurun!'); return; }
+          try {
+            const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user, pass, pin }) });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+              currentAdmin = data.admin;
+              adminToken = data.token || '';
+              admins = data.admins || [data.admin];
+              state = loadState();
+              syncFromRemote(false);
+              render();
+            } else {
+              showToast((data && data.error) || 'Admin bilgileri hatalı!');
+            }
+          } catch (e) {
+            showToast('Sunucuya bağlanılamadı!');
+          }
         };
         return;
       }
@@ -396,12 +397,17 @@
           }
         }
 
-        const lives = state.liveRooms || [], voices = state.voiceRooms || [];
+        const qRoom = (roomSearchQuery || '').trim().toLowerCase();
+        const lives = (state.liveRooms || []).filter(r => !qRoom || (r.title || '').toLowerCase().includes(qRoom) || String(r.roomUid || r.id || '').toLowerCase().includes(qRoom));
+        const voices = (state.voiceRooms || []).filter(v => !qRoom || (v.title || '').toLowerCase().includes(qRoom) || String(v.roomUid || v.id || '').toLowerCase().includes(qRoom));
         body.innerHTML = `
           <div class="space-y-5">
-            <div>
-              <h2 class="font-bold text-base text-orange-300">Canlı Yayınlar & Sesli Sohbet Odaları</h2>
-              <p class="text-xs text-slate-400">Odalar kilitli veya gizli olsa bile görünmeden içeri girip kişileri susturabilir, atabilir ve koltuk/mikrofon işgal etmeden Ghost sesinle konuşabilirsin.</p>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-bold text-base text-orange-300">Canlı Yayınlar & Sesli Sohbet Odaları (Home UID)</h2>
+                <p class="text-xs text-slate-400">Odalar kilitli veya gizli olsa bile görünmeden içeri girip kişileri susturabilir, atabilir ve Ghost sesinle konuşabilirsin.</p>
+              </div>
+              <input id="roomUidSearchIn" value="${escapeHtml(roomSearchQuery)}" placeholder="Oda Home UID veya oda adı ara..." oninput="roomSearchQuery=this.value; render(); document.getElementById('roomUidSearchIn')?.focus();" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs w-64" />
             </div>
             <div class="grid md:grid-cols-2 gap-4">
               <div class="space-y-3">
@@ -607,7 +613,7 @@
               <div class="grid grid-cols-2 gap-1.5 text-[11px]">${ALL_PERMS.map(([k, lbl]) => `<label class="flex items-center gap-1.5"><input type="checkbox" class="new-perm accent-orange-500" value="${k}" ${k !== 'canManageAdmins' ? 'checked' : ''}/><span>${lbl}</span></label>`).join('')}</div>
               <button onclick="createSubAdmin()" class="w-full py-2.5 rounded-xl orange-btn text-xs font-bold text-white">+ Admin Ekle</button>
             </div>
-            <div class="md:col-span-2 space-y-2">${admins.map(a => `<div class="bg-[#121217] p-3 rounded-xl text-xs flex justify-between items-center"><div><strong class="text-orange-300">${escapeHtml(a.user)}</strong> (${escapeHtml(a.displayName)}) • ${a.isTeamLeader ? 'Team Leader' : (a.unlimited ? 'Sınırsız' : 'Seçili Yetkiler')}</div>${!a.isTeamLeader ? `<button onclick="admins=admins.filter(x=>x.id!=='${a.id}'); saveAdmins(); render();" class="text-rose-400 font-bold">Sil</button>` : ''}</div>`).join('')}</div>
+            <div class="md:col-span-2 space-y-2">${admins.map(a => `<div class="bg-[#121217] p-3 rounded-xl text-xs flex justify-between items-center"><div><strong class="text-orange-300">${escapeHtml(a.user)}</strong> (${escapeHtml(a.displayName)}) • ${a.isTeamLeader ? 'Team Leader' : (a.unlimited ? 'Sınırsız' : 'Seçili Yetkiler')}</div>${!a.isTeamLeader ? `<button onclick="deleteSubAdmin('${a.id}')" class="text-rose-400 font-bold">Sil</button>` : ''}</div>`).join('')}</div>
           </div>
         `;
       }
@@ -658,20 +664,34 @@
       saveState(); render(); showToast(`${qty} adet hediye kullanıcının çantasına eklendi!`);
     }
     function toggleFeatured(key, pid) { state[key] = state[key] || []; if (state[key].includes(pid)) state[key] = state[key].filter(x => x !== pid); else state[key].push(pid); saveState(); render(); }
-    function changeMyCreds() {
-      if (document.getElementById('cp').value !== currentAdmin.pass) { showToast('Mevcut şifre hatalı!'); return; }
-      const np = document.getElementById('np').value, npin = document.getElementById('npin').value.trim();
-      if (np) currentAdmin.pass = np; if (npin) currentAdmin.pin = npin;
-      admins = admins.map(a => a.id === currentAdmin.id ? currentAdmin : a); saveAdmins(); showToast('Güncellendi!'); render();
+    async function changeMyCreds() {
+      const cp = document.getElementById('cp').value, np = document.getElementById('np').value, npin = document.getElementById('npin').value.trim();
+      try {
+        const res = await fetch('/api/admin/change-creds', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken }, body: JSON.stringify({ id: currentAdmin.id, currentPass: cp, newPass: np, newPin: npin }) });
+        const data = await res.json();
+        if (res.ok && data.ok) { showToast('Şifre ve PIN güncellendi!'); render(); }
+        else showToast((data && data.error) || 'Güncellenemedi!');
+      } catch (e) { showToast('Sunucu hatası!'); }
     }
-    function createSubAdmin() {
+    async function createSubAdmin() {
       const user = document.getElementById('nu').value.trim().toLowerCase();
       const displayName = document.getElementById('nn').value.trim() || user, pass = document.getElementById('npw').value, pin = document.getElementById('npn').value.trim();
       const unlimited = document.getElementById('admUnlimitedChk').checked;
       if (!user || !pass || !pin) { showToast('Kullanıcı adı, şifre ve PIN zorunlu!'); return; }
       const perms = {}; if (unlimited) ALL_PERMS.forEach(([k]) => perms[k] = true); else document.querySelectorAll('.new-perm:checked').forEach(c => perms[c.value] = true);
-      admins.push({ id: 'adm' + Date.now(), user, displayName, pass, pin, isTeamLeader: false, unlimited, perms });
-      saveAdmins(); showToast(`${user} admin eklendi!`); render();
+      try {
+        const res = await fetch('/api/admin/create', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken }, body: JSON.stringify({ user, displayName, pass, pin, unlimited, perms }) });
+        const data = await res.json();
+        if (res.ok && data.ok) { admins = data.admins || admins; showToast(`${user} admin eklendi!`); render(); }
+        else showToast((data && data.error) || 'Admin eklenemedi!');
+      } catch (e) { showToast('Sunucu hatası!'); }
+    }
+    async function deleteSubAdmin(id) {
+      try {
+        const res = await fetch('/api/admin/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken }, body: JSON.stringify({ id }) });
+        const data = await res.json();
+        if (res.ok && data.ok) { admins = data.admins || admins; render(); showToast('Admin silindi.'); }
+      } catch (e) {}
     }
     render();
   </script>
