@@ -34,9 +34,9 @@
       { id: 'g10', name: 'Kraliçe Tacı', icon: '👸', cost: 2500 },
       { id: 'g11', name: 'Kral Tacı', icon: '👑', cost: 3500 },
       { id: 'g12', name: 'Altın Şato', icon: '🏰', cost: 5000 },
-      { id: 'kilab_badge', name: 'KILAB Resmi Arma (Sadece Admin)', icon: '🛡️', cost: 0, adminOnly: true },
-      { id: 'kilab_star', name: 'KILAB Süper Yıldız (Sadece Admin)', icon: '🔥', cost: 0, adminOnly: true },
-      { id: 'kilab_seal', name: 'KILAB Kurucu Mührü (Sadece Admin)', icon: '💠', cost: 0, adminOnly: true }
+      { id: 'kilab_badge', name: 'KILAB Resmi Arma (Adminin Verdiği Özel Hediye)', icon: '🛡️', cost: 0, adminOnly: true },
+      { id: 'kilab_star', name: 'KILAB Süper Yıldız (Adminin Verdiği Özel Hediye)', icon: '🔥', cost: 0, adminOnly: true },
+      { id: 'kilab_seal', name: 'KILAB Kurucu Mührü (Adminin Verdiği Özel Hediye)', icon: '💠', cost: 0, adminOnly: true }
     ];
 
     const FRAMES_CATALOG = [
@@ -87,7 +87,7 @@
     let currentAdmin = null, adminTab = 'rooms', adminToken = '', roomSearchQuery = '';
     let enteredRoomId = null, enteredRoomKind = null, roomAudioTimer = null, roomAudioCtx = null;
     let ghostMicActive = false, ghostMicStream = null, ghostMicSource = null;
-    let uidSearch = { users: '', ban: '', verify: '', vip: '', gift: '', roles: '' };
+    let uidSearch = { users: '', ban: '', verify: '', vip: '', gift: '', roles: '', views: '', multi: '' };
     let selectedManageUserId = null;
 
     const syncChannel = (() => { try { return new BroadcastChannel('kilab_sync'); } catch (e) { return null; } })();
@@ -115,7 +115,19 @@
     function getApiBase() { try { return (localStorage.getItem(API_BASE_KEY) || '').trim().replace(/\/$/, ''); } catch (e) { return ''; } }
     function setApiBase(url) { try { localStorage.setItem(API_BASE_KEY, (url || '').trim().replace(/\/$/, '')); } catch (e) {} syncFromRemote(true); }
     let state = loadState();
+    let lastLocalWriteAt = 0;
+    let roleDraftTitle = 'lider_admin';
+    let roleDraftDur = 0;
+    let reportSubTab = 'feedback';
+    let ghostEffect = 'clean';
+    let ghostAudioCtx = null;
+    let ghostGainNode = null;
+    let ghostConvolver = null;
+    let ghostDelay = null;
+    let ghostWetGain = null;
+
     function saveState() {
+      lastLocalWriteAt = Date.now();
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       if (syncChannel) syncChannel.postMessage({ type: 'state_updated' });
       const base = getApiBase();
@@ -126,6 +138,7 @@
     async function syncFromRemote(manual = false) {
       const base = getApiBase();
       if (!base) return;
+      if (!manual && Date.now() - lastLocalWriteAt < 2500) return;
       try {
         const res = await fetch(base + '/api/state');
         const data = await res.json();
@@ -133,7 +146,9 @@
           state = data.state;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
           if (manual) showToast('Ana site sunucusuna bağlanıldı ve veriler çekildi!');
-          if (currentAdmin) render();
+          const ae = document.activeElement;
+          const isTyping = !manual && ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName);
+          if (currentAdmin && !isTyping) render();
         } else if (manual) showToast('Sunucuya bağlanıldı (Henüz kayıtlı veri yok).');
       } catch (e) {
         if (manual) showToast('Sunucuya ulaşılamadı! Ana site URL adresini kontrol edin.');
@@ -172,9 +187,19 @@
       render();
     }
 
+    function setGhostEffect(fx) {
+      ghostEffect = fx;
+      if (!ghostAudioCtx || !ghostGainNode) return;
+      const t = ghostAudioCtx.currentTime;
+      ghostGainNode.gain.setTargetAtTime(2.6, t, 0.03);
+      if (ghostWetGain) ghostWetGain.gain.setTargetAtTime(fx === 'clean' ? 0 : (fx === 'studio' ? 0.25 : 0.55), t, 0.04);
+      if (ghostDelay) ghostDelay.delayTime.setTargetAtTime(fx === 'echo' ? 0.28 : 0.09, t, 0.04);
+    }
+
     function stopGhostMic(skipRender = false) {
       ghostMicActive = false;
       if (ghostMicStream) { ghostMicStream.getTracks().forEach(t => t.stop()); ghostMicStream = null; }
+      if (ghostAudioCtx) { try { ghostAudioCtx.close(); } catch (e) {} ghostAudioCtx = null; ghostGainNode = null; ghostWetGain = null; ghostDelay = null; }
       if (enteredRoomId) {
         const room = enteredRoomKind === 'live'
           ? (state.liveRooms || []).find(x => x.id === enteredRoomId)
@@ -192,12 +217,27 @@
       if (!room) return;
       if (ghostMicActive) { stopGhostMic(); showToast('Ghost mikrofon kapatıldı.'); return; }
       try {
-        ghostMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        ghostMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          ghostAudioCtx = new AC();
+          const srcNode = ghostAudioCtx.createMediaStreamSource(ghostMicStream);
+          const comp = ghostAudioCtx.createDynamicsCompressor();
+          comp.threshold.value = -24; comp.ratio.value = 6;
+          ghostGainNode = ghostAudioCtx.createGain();
+          ghostGainNode.gain.value = 2.6;
+          ghostDelay = ghostAudioCtx.createDelay(1.0);
+          ghostWetGain = ghostAudioCtx.createGain();
+          srcNode.connect(comp); comp.connect(ghostGainNode);
+          ghostGainNode.connect(ghostAudioCtx.destination);
+          ghostGainNode.connect(ghostDelay); ghostDelay.connect(ghostWetGain); ghostWetGain.connect(ghostAudioCtx.destination);
+          setGhostEffect(ghostEffect);
+        }
       } catch (e) {}
       ghostMicActive = true;
-      room.ghostAdminSpeaking = { active: true, label: 'KILAB Yetkili Ses Kanalı', updatedAt: Date.now() };
+      room.ghostAdminSpeaking = { active: true, effect: ghostEffect, label: 'KILAB Yetkili Ses Kanalı', updatedAt: Date.now() };
       saveState();
-      showToast('Ghost mikrofon açıldı! Koltuk veya mikrofon işgal etmeden konuşuyorsun.');
+      showToast('Ghost mikrofon yüksek ses + efekt desteğiyle açıldı!');
       render();
     }
 
@@ -356,6 +396,8 @@
       if (hasPerm('canBan')) tabs.push(['bans', 'Ban & Hesap Silme']);
       if (hasPerm('canVerify')) tabs.push(['verify', 'Tik & Çerçeve']);
       if (hasPerm('canVerify')) tabs.push(['roles', 'Site İçi Yetkiler']);
+      tabs.push(['views', 'Profil Ziyaretleri']);
+      tabs.push(['multi', 'Çoklu Hesap Tespiti']);
       if (hasPerm('canVipCoins')) tabs.push(['vip', 'VIP & Coin']);
       if (hasPerm('canGifts')) tabs.push(['gifts', 'Hediye Paneli']);
       if (hasPerm('canExplore')) tabs.push(['explore', 'Trend & Yıldız']);
@@ -413,6 +455,13 @@
                     <button onclick="toggleGhostMic()" class="px-4 py-2 rounded-xl text-xs font-bold text-white ${ghostMicActive ? 'bg-emerald-600 animate-pulse' : 'orange-btn'}">
                       ${ghostMicActive ? '🔴 Ghost Sesimi Kapat (Yayında Konuşuluyor)' : '🎙️ Ghost Sesimi Aç (Koltuksuz Konuş)'}
                     </button>
+                    <select onchange="setGhostEffect(this.value); showToast('Ghost efekti: '+this.options[this.selectedIndex].text);" class="bg-[#08080b] border border-[#272732] rounded-xl px-2.5 py-2 text-xs">
+                      <option value="clean" ${ghostEffect==='clean'?'selected':''}>Efektsiz (Net)</option>
+                      <option value="studio" ${ghostEffect==='studio'?'selected':''}>Stüdyo</option>
+                      <option value="hall" ${ghostEffect==='hall'?'selected':''}>Konser Salonu</option>
+                      <option value="echo" ${ghostEffect==='echo'?'selected':''}>Eko / Yankı</option>
+                      <option value="warm" ${ghostEffect==='warm'?'selected':''}>Sıcak Vokal</option>
+                    </select>
                     <button onclick="exitStealthRoom()" class="px-4 py-2 rounded-xl bg-rose-600 text-xs font-bold text-white">Odadan Çık</button>
                   </div>
                 </div>
@@ -672,29 +721,50 @@
       } else if (adminTab === 'explore' && hasPerm('canExplore')) {
         body.innerHTML = `<div class="space-y-2"><h3 class="font-bold text-sm">Keşfet: Trendler & Haftanın Yıldızları Seçimi</h3>${perfs.map(p => `<div class="bg-[#121217] p-3 rounded-xl text-xs flex flex-wrap justify-between items-center gap-2"><span>${escapeHtml(p.caption)} (${p.listens} dinlenme)</span><div class="flex gap-2"><button onclick="toggleFeatured('featuredTrendIds','${p.id}')" class="px-3 py-1 rounded ${(state.featuredTrendIds || []).includes(p.id) ? 'orange-btn text-white' : 'bg-white/10'}">Trendlere Sabitle</button><button onclick="toggleFeatured('featuredStarIds','${p.id}')" class="px-3 py-1 rounded ${(state.featuredStarIds || []).includes(p.id) ? 'bg-amber-500 text-black font-bold' : 'bg-white/10'}">Haftanın Yıldızı Yap</button></div></div>`).join('')}</div>`;
       } else if (adminTab === 'reports' && hasPerm('canReports')) {
-        body.innerHTML = `<div class="space-y-3">${(state.reports || []).length ? (state.reports || []).map(r => `
-          <div class="bg-[#121217] p-4 rounded-xl border border-[#272732] text-xs space-y-2.5">
-            <div class="flex flex-wrap justify-between items-start gap-2">
-              <div>
-                <strong class="text-rose-300">[${escapeHtml(r.targetType)}] ${escapeHtml(r.reason)}</strong>
-                <div class="text-slate-400 mt-0.5">${escapeHtml(r.detail)}</div>
-                <div class="text-[11px] text-slate-500 mt-1">Gönderen: ${escapeHtml(getUserName(r.reporterId))} • Tarih: ${escapeHtml(r.createdAt || '')}</div>
-              </div>
-              <button onclick="const x=state.reports.find(i=>i.id==='${r.id}'); x.status=x.status==='Bekliyor'?'Çözüldü':'Bekliyor'; saveState(); render();" class="px-3 py-1 rounded ${r.status==='Çözüldü'?'bg-emerald-600':'bg-amber-600'} text-white font-bold">${escapeHtml(r.status)}</button>
+        const allReps = state.reports || [];
+        const cats = [
+          ['feedback', '💬 Feedback / İstek', r => (r.targetType || '').includes('Feedback')],
+          ['user', '👤 Kullanıcı Şikayetleri', r => r.targetType === 'Kullanıcı'],
+          ['live', '🔴 Canlı Yayın Şikayetleri', r => r.targetType === 'Canlı Yayın'],
+          ['voice', '🎙️ Sesli Oda Şikayetleri', r => r.targetType === 'Sesli Oda'],
+          ['perf', '🎵 Kayıt Şikayetleri', r => r.targetType === 'Kayıt']
+        ];
+        const activeCat = cats.find(c => c[0] === reportSubTab) || cats[0];
+        const filteredReps = allReps.filter(activeCat[2]);
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap gap-2">
+              ${cats.map(([cid, lbl, fn]) => `<button onclick="reportSubTab='${cid}'; render();" class="px-3.5 py-2 rounded-xl text-xs font-bold ${reportSubTab===cid ? 'orange-btn text-white' : 'bg-[#121217] border border-[#272732] text-slate-300'}">${lbl} (${allReps.filter(fn).length})</button>`).join('')}
             </div>
-            ${r.adminReply ? `<div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-2.5 text-emerald-200"><strong>Admin Yanıtı:</strong> ${escapeHtml(r.adminReply)}</div>` : ''}
-            <div class="flex gap-2">
-              <input id="repReply_${r.id}" placeholder="Kullanıcıya yanıt yaz..." class="flex-1 bg-[#08080b] border border-[#272732] rounded-lg px-3 py-1.5 text-xs"/>
-              <button onclick="replyToReport('${r.id}')" class="px-3.5 py-1.5 rounded-lg orange-btn text-white font-bold">Yanıtla & Çözüldü İşaretle</button>
+            <div class="space-y-3">
+              ${filteredReps.length ? filteredReps.map(r => `
+                <div class="bg-[#121217] p-4 rounded-xl border border-[#272732] text-xs space-y-2.5">
+                  <div class="flex flex-wrap justify-between items-start gap-2">
+                    <div>
+                      <strong class="text-rose-300">[${escapeHtml(r.targetType)}] ${escapeHtml(r.reason)}</strong>
+                      <div class="text-slate-400 mt-0.5">${escapeHtml(r.detail)}</div>
+                      <div class="text-[11px] text-slate-500 mt-1">Gönderen: ${escapeHtml(getUserName(r.reporterId))} • Tarih: ${escapeHtml(r.createdAt || '')}</div>
+                    </div>
+                    <button onclick="const x=state.reports.find(i=>i.id==='${r.id}'); x.status=x.status==='Bekliyor'?'Çözüldü':'Bekliyor'; saveState(); render();" class="px-3 py-1 rounded ${r.status==='Çözüldü'?'bg-emerald-600':(r.status==='Kapatıldı'?'bg-slate-700':'bg-amber-600')} text-white font-bold">${escapeHtml(r.status)}</button>
+                  </div>
+                  ${r.adminReply ? `<div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-2.5 text-emerald-200"><strong>KILAB Şikayet Sistemi Yanıtı:</strong> ${escapeHtml(r.adminReply)}</div>` : ''}
+                  ${r.userFollowUp ? `<div class="bg-orange-500/10 border border-orange-400/30 rounded-lg p-2.5 text-orange-200"><strong>Kullanıcının Cevabı:</strong> ${escapeHtml(r.userFollowUp)}</div>` : ''}
+                  <div class="flex gap-2">
+                    <input id="repReply_${r.id}" placeholder="Kullanıcıya yanıt yaz..." class="flex-1 bg-[#08080b] border border-[#272732] rounded-lg px-3 py-1.5 text-xs"/>
+                    <button onclick="replyToReport('${r.id}')" class="px-3.5 py-1.5 rounded-lg orange-btn text-white font-bold">Yanıtla & Çözüldü İşaretle</button>
+                  </div>
+                </div>
+              `).join('') : '<p class="text-xs text-slate-400">Bu kategoride henüz kayıt yok.</p>'}
             </div>
           </div>
-        `).join('') : '<p class="text-xs text-slate-400">Henüz şikayet veya feedback yok.</p>'}</div>`;
+        `;
       } else if (adminTab === 'roles' && hasPerm('canVerify')) {
         const matched = findByUid(uidSearch.roles);
+        const isForeverOnly = roleDraftTitle === 'lider_admin' || roleDraftTitle === 'admin';
         body.innerHTML = `
           <div class="space-y-4 max-w-3xl">
-            <h3 class="font-bold text-sm text-orange-300">Site İçi Yetkiler & Profil Yazıları (Tik Kısmından Ayrı)</h3>
-            <p class="text-xs text-slate-400">Buradan 10 haneli UID ile kullanıcının profilinde görünecek rütbe/unvan yazısını ve süresini ayarlayabilirsin. Admin veya Lider Admin verilen hesaplar takip etmeden herkese mesaj atabilir.</p>
+            <h3 class="font-bold text-sm text-orange-300">Site İçi Profil Yazıları & Rütbeler (Tik Kısmından Ayrı)</h3>
+            <p class="text-xs text-slate-400">Lider Admin ve Admin yazıları süresizdir (süre yazmaz) ve site içi ek yetki vermez; yalnızca profilde rütbe olarak görünür. Diğer yazılar için süre seçebilirsin.</p>
             <div class="flex gap-2">
               <input id="uidRolesIn" value="${escapeHtml(uidSearch.roles)}" placeholder="10 Haneli UID No girin..." class="flex-1 bg-[#121217] border border-[#272732] rounded-xl px-3.5 py-2.5 text-sm font-mono"/>
               <button onclick="uidSearch.roles=document.getElementById('uidRolesIn').value; render();" class="px-5 py-2.5 rounded-xl orange-btn text-xs font-bold text-white">Kullanıcıyı Bul</button>
@@ -705,28 +775,84 @@
                 <div class="grid sm:grid-cols-2 gap-2">
                   <div>
                     <label class="text-[11px] text-slate-400">Profil Yazısı / Rütbe Seç</label>
-                    <select id="roleTitleSel" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 mt-1">
-                      ${TITLES_CATALOG.map(t => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join('')}
+                    <select id="roleTitleSel" onchange="roleDraftTitle=this.value; if(this.value==='lider_admin'||this.value==='admin'){ roleDraftDur=0; } render();" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 mt-1">
+                      ${TITLES_CATALOG.map(t => `<option value="${t.id}" ${roleDraftTitle===t.id?'selected':''}>${escapeHtml(t.label)}</option>`).join('')}
                     </select>
                   </div>
                   <div>
                     <label class="text-[11px] text-slate-400">Süre Seç</label>
-                    <select id="roleDurSel" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 mt-1">
-                      <option value="7">7 Gün</option>
-                      <option value="14">14 Gün</option>
-                      <option value="30">1 Ay (30 Gün)</option>
-                      <option value="90">3 Ay (90 Gün)</option>
-                      <option value="0">Sınırsız</option>
+                    <select id="roleDurSel" ${isForeverOnly ? 'disabled' : ''} onchange="roleDraftDur=Number(this.value);" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 mt-1 ${isForeverOnly ? 'opacity-60' : ''}">
+                      ${isForeverOnly ? '<option value="0" selected>Süresiz (Kalıcı Rütbe)</option>' : `
+                        <option value="7" ${roleDraftDur===7?'selected':''}>7 Gün</option>
+                        <option value="14" ${roleDraftDur===14?'selected':''}>14 Gün</option>
+                        <option value="30" ${roleDraftDur===30?'selected':''}>1 Ay (30 Gün)</option>
+                        <option value="90" ${roleDraftDur===90?'selected':''}>3 Ay (90 Gün)</option>
+                        <option value="0" ${roleDraftDur===0?'selected':''}>Sınırsız</option>
+                      `}
                     </select>
                   </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <button onclick="giveTitleWithDuration('${matched.id}', document.getElementById('roleTitleSel').value, Number(document.getElementById('roleDurSel').value))" class="px-4 py-2 rounded-xl orange-btn text-white font-bold">Profil Yazısı / Yetki Ver</button>
+                  <button onclick="giveTitleWithDuration('${matched.id}', roleDraftTitle, isNaN(roleDraftDur)?0:roleDraftDur)" class="px-4 py-2 rounded-xl orange-btn text-white font-bold">Profil Yazısı Ver</button>
                   <button onclick="clearTitle('${matched.id}')" class="px-4 py-2 rounded-xl bg-rose-600/80 text-white font-bold">Yazıyı Kaldır</button>
                 </div>
                 <div class="text-slate-400">Mevcut Profil Yazısı: <strong class="text-white">${escapeHtml(matched.activeTitle || matched.weeklyTitle || 'Yok')}</strong></div>
               </div>
             ` : `<p class="text-xs text-slate-400">${uidSearch.roles ? 'Bu UID bulunamadı.' : 'İşlem yapmak için 10 haneli UID No girin.'}</p>`}
+          </div>
+        `;
+      } else if (adminTab === 'views') {
+        const matched = findByUid(uidSearch.views);
+        const allViews = matched ? (state.profileViews || []).filter(v => v.targetId === matched.id) : [];
+        const countsByViewer = {};
+        allViews.forEach(v => { countsByViewer[v.viewerId] = (countsByViewer[v.viewerId] || 0) + 1; });
+        body.innerHTML = `
+          <div class="space-y-4 max-w-3xl">
+            <h3 class="font-bold text-sm text-orange-300">👁️ Profil Ziyaret Geçmişi (UID ile Tarih & Saat)</h3>
+            <div class="flex gap-2">
+              <input id="uidViewsIn" value="${escapeHtml(uidSearch.views)}" placeholder="10 Haneli UID No girin..." class="flex-1 bg-[#121217] border border-[#272732] rounded-xl px-3.5 py-2.5 text-sm font-mono"/>
+              <button onclick="uidSearch.views=document.getElementById('uidViewsIn').value; render();" class="px-5 py-2.5 rounded-xl orange-btn text-xs font-bold text-white">Ziyaretleri Gör</button>
+            </div>
+            ${matched ? `
+              <div class="bg-[#121217] p-4 rounded-2xl border border-orange-500/40 space-y-3 text-xs">
+                <div class="font-bold text-sm">${escapeHtml(matched.displayName)} (@${escapeHtml(matched.username)}) — Toplam ${allViews.length} ziyaret</div>
+                <div class="space-y-1.5 max-h-80 overflow-y-auto">
+                  ${allViews.length ? allViews.map(v => `
+                    <div class="flex justify-between items-center bg-[#08080b] px-3 py-2 rounded-xl border border-white/5">
+                      <span><strong>${escapeHtml(getUserName(v.viewerId))}</strong> <span class="text-orange-400">(${countsByViewer[v.viewerId]} kez baktı)</span></span>
+                      <span class="text-slate-400 font-mono">${new Date(v.viewedAt).toLocaleString('tr-TR')}</span>
+                    </div>
+                  `).join('') : '<p class="text-slate-500">Bu profile henüz bakan olmamış.</p>'}
+                </div>
+              </div>
+            ` : `<p class="text-xs text-slate-400">${uidSearch.views ? 'Bu UID bulunamadı.' : 'Kimin kaç kere hangi tarih ve saatte baktığını görmek için UID girin.'}</p>`}
+          </div>
+        `;
+      } else if (adminTab === 'multi') {
+        const matched = findByUid(uidSearch.multi);
+        const linked = matched ? users.filter(u => u.id !== matched.id && ((matched.deviceId && u.deviceId === matched.deviceId) || (matched.ip && u.ip === matched.ip))) : [];
+        body.innerHTML = `
+          <div class="space-y-4 max-w-3xl">
+            <h3 class="font-bold text-sm text-orange-300">📱 Çoklu Hesap Tespiti (Telefon / Cihaz & IP)</h3>
+            <p class="text-xs text-slate-400">Herhangi bir hesabın 10 haneli UID numarasını girdiğinde, aynı cihazdan (Device ID) veya aynı IP üzerinden açılmış diğer tüm hesaplar listelenir.</p>
+            <div class="flex gap-2">
+              <input id="uidMultiIn" value="${escapeHtml(uidSearch.multi)}" placeholder="10 Haneli UID No girin..." class="flex-1 bg-[#121217] border border-[#272732] rounded-xl px-3.5 py-2.5 text-sm font-mono"/>
+              <button onclick="uidSearch.multi=document.getElementById('uidMultiIn').value; render();" class="px-5 py-2.5 rounded-xl orange-btn text-xs font-bold text-white">Cihazı Tara</button>
+            </div>
+            ${matched ? `
+              <div class="bg-[#121217] p-4 rounded-2xl border border-orange-500/40 space-y-3 text-xs">
+                <div><strong>${escapeHtml(matched.displayName)}</strong> (@${escapeHtml(matched.username)}) • Cihaz: <span class="font-mono text-amber-300">${escapeHtml(matched.deviceId || '-')}</span> • IP: <span class="font-mono text-rose-300">${escapeHtml(matched.ip || '-')}</span></div>
+                <div class="font-bold text-slate-200">Aynı Telefon / IP Üzerinden Açılan Diğer Hesaplar (${linked.length}):</div>
+                <div class="space-y-1.5">
+                  ${linked.length ? linked.map(lu => `
+                    <div class="flex justify-between items-center bg-[#08080b] px-3 py-2 rounded-xl border border-rose-500/30">
+                      <span><strong>${escapeHtml(lu.displayName)}</strong> (@${escapeHtml(lu.username)}) • UID: <span class="font-mono text-orange-300">${escapeHtml(lu.uid)}</span></span>
+                      <span class="text-slate-400">${escapeHtml(lu.email || '-')}</span>
+                    </div>
+                  `).join('') : '<p class="text-emerald-400">Bu cihaz veya IP ile açılmış başka hesap tespit edilmedi.</p>'}
+                </div>
+              </div>
+            ` : `<p class="text-xs text-slate-400">${uidSearch.multi ? 'Bu UID bulunamadı.' : 'Taramak için 10 haneli UID No girin.'}</p>`}
           </div>
         `;
       } else if (adminTab === 'announcement' && hasPerm('canAnnouncement')) {
@@ -872,9 +998,10 @@
     function giveTitleWithDuration(uid, tid, days) {
       const u = state.users.find(x => x.id === uid), t = TITLES_CATALOG.find(x => x.id === tid);
       if (!u || !t) return;
+      const forever = (t.id === 'lider_admin' || t.id === 'admin' || days <= 0);
       u.activeTitle = t.title;
-      u.titleExpiresAt = days > 0 ? (Date.now() + days * 86400000) : null;
-      saveState(); render(); showToast(days > 0 ? `${t.title} (${days} gün) verildi!` : `${t.title} (Sınırsız) verildi!`);
+      u.titleExpiresAt = forever ? null : (Date.now() + days * 86400000);
+      saveState(); render(); showToast(forever ? `${t.title} (Süresiz) verildi!` : `${t.title} (${days} gün) verildi!`);
     }
     function banUserDays(uid, days) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
@@ -931,18 +1058,7 @@
       r.adminReply = txt;
       r.status = 'Çözüldü';
       r.repliedAt = new Date().toLocaleString('tr-TR');
-      if (r.reporterId && r.reporterId !== 'misafir') {
-        state.notifications = state.notifications || [];
-        state.notifications.unshift({
-          id: 'n' + Date.now(),
-          toUserId: r.reporterId,
-          icon: '📩',
-          text: `Admin yanıtı (${r.reason}): ${txt}`,
-          time: 'Şimdi',
-          read: false,
-          targetTab: 'notifications'
-        });
-      }
+
       saveState(); render(); showToast('Yanıt kullanıcıya iletildi ve çözüldü işaretlendi!');
     }
     function giveVip(uid, days, plan = null) { const u = state.users.find(x => x.id === uid); if (u) { u.vipExpiresAt = Date.now() + days * 86400000; u.vipPlan = plan || (days >= 365 ? 'yearly' : 'monthly'); saveState(); render(); showToast(plan==='unlimited' ? '♾️ Sınırsız VIP tanımlandı!' : 'VIP tanımlandı!'); } }
