@@ -1,0 +1,12 @@
+{
+  "name": "klbadmnwork-portal",
+  "version": "1.0.0",
+  "description": "KILAB Separate Admin Portal (klbadmnwork)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
