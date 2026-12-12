@@ -79,6 +79,11 @@ function requireAdminAuth(req, res, next) {
   next();
 }
 
+app.get('/api/admin/health', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, service: 'klbadmnwork' });
+});
+
 app.post('/api/admin/login', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const u = String((req.body && req.body.user) || '').trim().toLocaleLowerCase('en-US');

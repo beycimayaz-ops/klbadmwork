@@ -267,6 +267,7 @@
 </svg></div>
                 <h1 class="text-2xl font-black mt-3 tracking-tight">KILAB ADMİN</h1>
                 <p class="text-xs text-slate-400">Yetkili Giriş Paneli</p>
+                <div id="admServerBadge" class="mt-2 inline-block px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300">Sunucu kontrol ediliyor...</div>
               </div>
               <input id="admUser" placeholder="Admin Kullanıcı Adı" onkeydown="if(event.key==='Enter')document.getElementById('admLoginBtn').click()" class="w-full bg-[#121217] border border-[#272732] rounded-xl px-4 py-2.5 text-sm"/>
               <input id="admPass" type="password" placeholder="Şifre" onkeydown="if(event.key==='Enter')document.getElementById('admLoginBtn').click()" class="w-full bg-[#121217] border border-[#272732] rounded-xl px-4 py-2.5 text-sm"/>
@@ -275,12 +276,44 @@
             </div>
           </div>
         `;
+        (async () => {
+          const badge = document.getElementById('admServerBadge');
+          if (!badge) return;
+          if (!location.protocol.startsWith('http')) {
+            badge.className = 'mt-2 inline-block px-3 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300';
+            badge.textContent = '🔴 Yerel dosya açılmış — Render linkinden gir!';
+            return;
+          }
+          try {
+            const h = await fetch('/api/admin/health', { cache: 'no-store' });
+            const hd = await h.json();
+            if (h.ok && hd && hd.ok) {
+              badge.className = 'mt-2 inline-block px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300';
+              badge.textContent = '🟢 Admin Sunucusu Aktif';
+            } else {
+              badge.className = 'mt-2 inline-block px-3 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300';
+              badge.textContent = '🔴 Eski server.js çalışıyor (' + h.status + ') — server.js dosyasını güncelle!';
+            }
+          } catch (e) {
+            badge.className = 'mt-2 inline-block px-3 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300';
+            badge.textContent = '🔴 Sunucu API bulunamadı — server.js ve Start Command (node server.js) kontrol et!';
+          }
+        })();
         document.getElementById('admLoginBtn').onclick = async () => {
           const user = document.getElementById('admUser').value.trim(), pass = document.getElementById('admPass').value.trim(), pin = document.getElementById('admPin').value.trim();
           if (!user || !pass || !pin) { showToast('Tüm alanları doldurun!'); return; }
+          if (!location.protocol.startsWith('http')) { showToast('Admin panelini bilgisayarından değil, Render adresinden açmalısın!'); return; }
           try {
             const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user, pass, pin }) });
-            const data = await res.json();
+            const rawText = await res.text();
+            let data = null;
+            try { data = JSON.parse(rawText); } catch (je) {}
+            if (!data) {
+              if (res.status === 404) showToast('Sunucu API (/api/admin/login) bulunamadı! GitHub\'da server.js dosyasını da güncelleyip Render\'da Start Command: node server.js yap.');
+              else if (res.status >= 500) showToast('Render sunucusu uyanıyor (' + res.status + '), 15 saniye sonra tekrar dene.');
+              else showToast('Sunucu beklenmeyen yanıt verdi (HTTP ' + res.status + ').');
+              return;
+            }
             if (res.ok && data.ok) {
               currentAdmin = data.admin;
               adminToken = data.token || '';
@@ -292,7 +325,7 @@
               showToast((data && data.error) || 'Admin bilgileri hatalı!');
             }
           } catch (e) {
-            showToast('Sunucuya bağlanılamadı!');
+            showToast('Ağ hatası: Sunucuya ulaşılamadı! İnternetini veya Render adresini kontrol et.');
           }
         };
         return;
