@@ -36,6 +36,7 @@
 
     const FRAMES_CATALOG = [
       { id: 'none', name: 'Çerçeve Yok', weekly: false, badge: '' },
+      { id: 'official-admin', name: 'Resmi Admin Çerçevesi (Siyah & Parlak Gümüş)', weekly: false, badge: '🛡️ Resmi Admin' },
       { id: 'yearly_duet_star', name: 'Senelik Düet Yıldızı', weekly: false, badge: '🏆 Senelik Düet Yıldızı' },
       { id: 'pop', name: 'Pop Müzik Çerçevesi', weekly: false, badge: '🎤 Pop Yıldızı' },
       { id: 'rock', name: 'Rock Müzik Çerçevesi', weekly: false, badge: '🎸 Rock Yıldızı' },
@@ -341,6 +342,7 @@
       if (hasPerm('canVipCoins')) tabs.push(['vip', 'VIP & Coin']);
       if (hasPerm('canGifts')) tabs.push(['gifts', 'Hediye Paneli']);
       if (hasPerm('canExplore')) tabs.push(['explore', 'Trend & Yıldız']);
+      tabs.push(['songs', 'Altyapılar']);
       if (hasPerm('canReports')) tabs.push(['reports', 'Feedback & Şikayet']);
       if (hasPerm('canAnnouncement')) tabs.push(['announcement', 'Sistem Duyurusu']);
       if (hasPerm('canManageAdmins')) tabs.push(['admins', 'Adminler & Yetki']);
@@ -486,7 +488,43 @@
                 ${q ? `<button onclick="uidSearch.users=''; render();" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs">Tümü</button>` : ''}
               </div>
             </div>
-            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="text-slate-400 border-b border-white/10"><tr><th class="py-2">10 Haneli UID</th><th>Nick & Ad Soyad</th><th>E-posta</th><th>IP / Cihaz</th><th>Kayıt Tarihi</th><th>Çevrimiçi (Gerçek)</th><th>Durum</th></tr></thead><tbody class="divide-y divide-white/5">${list.map(u => `<tr><td class="py-2.5 font-mono font-bold text-orange-400">${escapeHtml(u.uid || '1000000000')}</td><td class="font-bold">@${escapeHtml(u.username)} • ${escapeHtml(u.displayName)}</td><td>${escapeHtml(u.email)}</td><td class="font-mono text-slate-300">${escapeHtml(u.ip)} / ${escapeHtml(u.deviceId || '-')}</td><td>${escapeHtml(u.joinDate)}</td><td>${u.isOnline ? `<span class="text-emerald-400 font-bold">🟢 Çevrimiçi${u.privacy && u.privacy.showOnlineStatus === false ? ' (Gizli)' : ''}</span>` : '<span class="text-slate-500">⚫ Çevrimdışı</span>'}</td><td>${u.banned ? '<span class="text-rose-400 font-bold">BANLI</span>' : (u.frozenAt ? '<span class="text-amber-300 font-bold">DONDURULMUŞ</span>' : '<span class="text-emerald-400">Aktif</span>')}</td></tr>`).join('') || '<tr><td colspan="7" class="py-4 text-center text-slate-400">Eşleşen UID bulunamadı.</td></tr>'}</tbody></table></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="text-slate-400 border-b border-white/10"><tr><th class="py-2">10 Haneli UID</th><th>Nick & Ad Soyad</th><th>E-posta</th><th>Yetki / Parlama</th><th>Çevrimiçi (Gerçek)</th><th>İşlem</th></tr></thead><tbody class="divide-y divide-white/5">${list.map(u => `<tr><td class="py-2.5 font-mono font-bold text-orange-400">${escapeHtml(u.uid || '1000000000')}</td><td class="font-bold">@${escapeHtml(u.username)} • ${escapeHtml(u.displayName)}</td><td>${escapeHtml(u.email || '-')}</td><td class="space-x-1">${u.isOfficialAdminAccount ? '<span class="px-1.5 py-0.5 rounded bg-black border border-slate-300 text-[10px]">✓ Resmi Admin</span>' : ''}${u.shinyName ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px]">✨ Parlak</span>' : ''}</td><td>${u.isOnline ? `<span class="text-emerald-400 font-bold">🟢 Çevrimiçi${u.privacy && u.privacy.showOnlineStatus === false ? ' (Gizli)' : ''}</span>` : '<span class="text-slate-500">⚫ Çevrimdışı</span>'}</td><td><button onclick="uidSearch.users='${escapeHtml(String(u.uid||u.username))}'; render();" class="px-2.5 py-1 rounded bg-orange-600 text-white font-bold text-[11px]">Yönet</button></td></tr>`).join('')}</tbody></table></div>
+            ${list.length === 1 ? (() => {
+              const tu = list[0];
+              const flwrs = tu.followers || [], flwng = tu.following || [];
+              return `
+                <div class="bg-[#121217] p-4 rounded-2xl border border-orange-500/40 space-y-4 text-xs">
+                  <div class="flex flex-wrap justify-between items-center gap-2 border-b border-white/10 pb-2">
+                    <div class="font-bold text-sm text-orange-300">Kullanıcı Yönetimi: @${escapeHtml(tu.username)} (UID: ${escapeHtml(String(tu.uid))})</div>
+                    <div class="flex flex-wrap gap-2">
+                      <button onclick="toggleShinyName('${tu.id}')" class="px-3 py-1.5 rounded-lg font-bold ${tu.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-200'}">✨ Parlayan İsim: ${tu.shinyName ? 'AÇIK' : 'KAPALI'}</button>
+                      <button onclick="toggleOfficialAdmin('${tu.id}')" class="px-3 py-1.5 rounded-lg font-bold ${tu.isOfficialAdminAccount ? 'bg-black border border-slate-200 text-white' : 'bg-white/10 text-slate-200'}">🛡️ Resmi Admin Hesabı: ${tu.isOfficialAdminAccount ? 'EVET' : 'HAYIR'}</button>
+                    </div>
+                  </div>
+                  <div class="grid sm:grid-cols-3 gap-2 items-end">
+                    <div><label class="text-[11px] text-slate-400">Kullanıcı Adı (ör: ayaz.kilab)</label><input id="admEditUn" value="${escapeHtml(tu.username)}" class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
+                    <div><label class="text-[11px] text-slate-400">Görünen İsim</label><input id="admEditDn" value="${escapeHtml(tu.displayName)}" class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
+                    <button onclick="adminUpdateUserNames('${tu.id}')" class="px-4 py-2 rounded-lg orange-btn text-white font-bold">İsim & Nick Kaydet</button>
+                  </div>
+                  <div class="grid sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                    <div class="space-y-1.5">
+                      <div class="font-bold text-slate-300">Takipçiler (${flwrs.length})</div>
+                      <div class="max-h-28 overflow-y-auto space-y-1">
+                        ${flwrs.map(fid => `<div class="flex justify-between items-center bg-[#08080b] px-2.5 py-1 rounded"><span>${escapeHtml(getUserName(fid))}</span><button onclick="adminEditFollow('${tu.id}','removeFollower','${fid}')" class="text-rose-400 font-bold">Çıkar</button></div>`).join('') || '<div class="text-slate-500">Takipçi yok.</div>'}
+                      </div>
+                      <div class="flex gap-1"><input id="addFlwrUid" placeholder="UID veya @nick" class="flex-1 bg-[#08080b] border border-[#272732] rounded px-2 py-1"/><button onclick="adminEditFollow('${tu.id}','addFollower',document.getElementById('addFlwrUid').value)" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">+ Ekle</button></div>
+                    </div>
+                    <div class="space-y-1.5">
+                      <div class="font-bold text-slate-300">Takip Edilenler (${flwng.length})</div>
+                      <div class="max-h-28 overflow-y-auto space-y-1">
+                        ${flwng.map(fid => `<div class="flex justify-between items-center bg-[#08080b] px-2.5 py-1 rounded"><span>${escapeHtml(getUserName(fid))}</span><button onclick="adminEditFollow('${tu.id}','removeFollowing','${fid}')" class="text-rose-400 font-bold">Çıkar</button></div>`).join('') || '<div class="text-slate-500">Takip edilen yok.</div>'}
+                      </div>
+                      <div class="flex gap-1"><input id="addFlwngUid" placeholder="UID veya @nick" class="flex-1 bg-[#08080b] border border-[#272732] rounded px-2 py-1"/><button onclick="adminEditFollow('${tu.id}','addFollowing',document.getElementById('addFlwngUid').value)" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">+ Ekle</button></div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })() : ''}
             ${q && list.length === 1 ? (() => {
               const target = list[0];
               const views = (state.profileViews || []).filter(v => Date.now() - v.viewedAt < 30 * 86400000);
@@ -567,7 +605,9 @@
                     <select id="frameSel" class="flex-1 bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs">
                       ${FRAMES_CATALOG.filter(f => f.id !== 'none').map(f => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('')}
                     </select>
-                    <button onclick="giveFrame('${matched.id}', document.getElementById('frameSel').value)" class="px-4 py-2 rounded-xl orange-btn text-white font-bold">Çerçeve Ver</button>
+                    <button onclick="giveFrame('${matched.id}', document.getElementById('frameSel').value)" class="px-4 py-2 rounded-xl orange-btn text-white font-bold">Çerçeve Ver & Tak</button>
+                    <button onclick="grantAllFrames('${matched.id}')" class="px-4 py-2 rounded-xl bg-amber-500 text-black font-bold">👑 Sınırsız Tüm Çerçeveleri Ver</button>
+                    <button onclick="toggleShinyName('${matched.id}')" class="px-4 py-2 rounded-xl bg-slate-700 text-white font-bold">✨ Parlayan İsim: ${matched.shinyName ? 'AÇIK' : 'KAPALI'}</button>
                   </div>
                 </div>
               </div>
@@ -589,11 +629,35 @@
                 <div class="flex flex-wrap gap-2">
                   <button onclick="giveVip('${matched.id}',30)" class="px-3.5 py-2 rounded-xl orange-btn text-white font-bold">1 Ay VIP Ver</button>
                   <button onclick="giveVip('${matched.id}',365)" class="px-3.5 py-2 rounded-xl bg-amber-500 text-black font-bold">1 Yıl VIP Ver</button>
+                  <button onclick="giveVip('${matched.id}',36500,'unlimited')" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold">♾️ Sınırsız VIP Ver</button>
+                  <button onclick="revokeVip('${matched.id}')" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white font-bold">VIP Kaldır</button>
                   <input id="customCoinIn" type="number" value="1000" class="w-24 bg-[#08080b] border border-[#272732] rounded-xl px-2.5 py-1.5"/>
                   <button onclick="giveCoins('${matched.id}', Number(document.getElementById('customCoinIn').value||0))" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold">Coin Ekle</button>
                 </div>
               </div>
             ` : `<p class="text-xs text-slate-400">${uidSearch.vip ? 'Bu UID bulunamadı.' : 'İşlem yapmak için 10 haneli UID No girin.'}</p>`}
+          </div>
+        `;
+      } else if (adminTab === 'songs') {
+        const songs = state.songs || [];
+        body.innerHTML = `
+          <div class="space-y-4">
+            <h3 class="font-bold text-sm text-orange-300">Altyapı Kataloğu Yönetimi (${songs.length} Şarkı)</h3>
+            <div class="space-y-2.5">
+              ${songs.map(sg => `
+                <div class="bg-[#121217] p-3.5 rounded-xl border border-[#272732] grid sm:grid-cols-4 gap-2 items-center text-xs">
+                  <input id="sgTitle_${sg.id}" value="${escapeHtml(sg.title)}" class="bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 font-bold" />
+                  <input id="sgArtist_${sg.id}" value="${escapeHtml(sg.artist)}" class="bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5" />
+                  <select id="sgGenre_${sg.id}" class="bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5">
+                    ${['Karışık','Pop','Rock','Arabesk','THM','TSM','Rap','Yabancı'].map(g => `<option value="${g}" ${(sg.genre||'Karışık')===g?'selected':''}>${g}</option>`).join('')}
+                  </select>
+                  <div class="flex gap-1.5">
+                    <button onclick="adminSaveSong('${sg.id}')" class="flex-1 py-1.5 rounded-lg orange-btn text-white font-bold">Kaydet</button>
+                    <button onclick="adminDeleteSong('${sg.id}')" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold">Sil</button>
+                  </div>
+                </div>
+              `).join('') || '<p class="text-xs text-slate-400">Katalogda şarkı yok.</p>'}
+            </div>
           </div>
         `;
       } else if (adminTab === 'gifts' && hasPerm('canGifts')) {
@@ -691,7 +755,75 @@
       }
       saveState(); render(); showToast(fr.weekly ? `1 Haftalık ${fr.badge} çerçevesi verildi!` : `${fr.name} verildi!`);
     }
-    function giveVip(uid, days) { const u = state.users.find(x => x.id === uid); if (u) { u.vipExpiresAt = Date.now() + days * 86400000; u.vipPlan = days >= 365 ? 'yearly' : 'monthly'; saveState(); render(); showToast('VIP tanımlandı!'); } }
+    function giveVip(uid, days, plan = null) { const u = state.users.find(x => x.id === uid); if (u) { u.vipExpiresAt = Date.now() + days * 86400000; u.vipPlan = plan || (days >= 365 ? 'yearly' : 'monthly'); saveState(); render(); showToast(plan==='unlimited' ? '♾️ Sınırsız VIP tanımlandı!' : 'VIP tanımlandı!'); } }
+    function revokeVip(id) { const u=(state.users||[]).find(x=>x.id===id); if(u){ u.vipExpiresAt=0; u.vipPlan='none'; saveState(); showToast('VIP kaldırıldı.'); render(); } }
+    function grantAllFrames(id) {
+      const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
+      u.earnedFrames = FRAMES_CATALOG.filter(f=>f.id!=='none').map(f=>f.id);
+      saveState(); showToast('Sınırsız tüm çerçeveler tanımlandı!'); render();
+    }
+    function toggleShinyName(id) {
+      const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
+      u.shinyName = !u.shinyName; saveState(); showToast(u.shinyName ? '✨ Parlayan isim açıldı!' : 'Parlayan isim kapatıldı.'); render();
+    }
+    function toggleOfficialAdmin(id) {
+      const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
+      u.isOfficialAdminAccount = !u.isOfficialAdminAccount;
+      if (u.isOfficialAdminAccount) {
+        u.verified = 'black';
+        u.earnedFrames = [...new Set([...(u.earnedFrames||[]), 'official-admin'])];
+        u.activeFrame = 'official-admin';
+      }
+      saveState(); showToast(u.isOfficialAdminAccount ? '🛡️ Resmi Admin Hesabı aktif edildi (Siyah tik & çerçeve)!' : 'Resmi Admin Hesabı kapatıldı.'); render();
+    }
+    function adminUpdateUserNames(id) {
+      const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
+      const newUn = (document.getElementById('admEditUn').value || '').trim().toLowerCase();
+      const newDn = (document.getElementById('admEditDn').value || '').trim();
+      if (!newUn || /[ığüşöçİĞÜŞÖÇ]/.test(newUn) || !/^[a-z0-9._-]+$/.test(newUn)) {
+        showToast('Geçersiz kullanıcı adı! Türkçe karakter kullanma; sadece a-z, 0-9, ., _, - kullan.'); return;
+      }
+      if ((state.users||[]).some(x => x.id !== id && (x.username||'').toLowerCase() === newUn)) {
+        showToast('Bu kullanıcı adı başka bir üyede var!'); return;
+      }
+      u.username = newUn;
+      if (newDn) u.displayName = newDn;
+      uidSearch.users = String(u.uid || u.username);
+      saveState(); showToast('Kullanıcı adı ve isim güncellendi!'); render();
+    }
+    function adminEditFollow(targetId, action, refVal) {
+      const u=(state.users||[]).find(x=>x.id===targetId); if(!u) return;
+      const clean = String(refVal||'').trim().replace(/^@/, '').toLowerCase();
+      const other = (state.users||[]).find(x => x.id === refVal || String(x.uid) === clean || (x.username||'').toLowerCase() === clean);
+      if (!other || other.id === u.id) { showToast('Geçerli bir kullanıcı UID veya nicki girin!'); return; }
+      u.followers = u.followers || []; u.following = u.following || [];
+      other.followers = other.followers || []; other.following = other.following || [];
+      if (action === 'removeFollower') {
+        u.followers = u.followers.filter(x => x !== other.id);
+        other.following = other.following.filter(x => x !== u.id);
+      } else if (action === 'addFollower') {
+        if (!u.followers.includes(other.id)) u.followers.push(other.id);
+        if (!other.following.includes(u.id)) other.following.push(u.id);
+      } else if (action === 'removeFollowing') {
+        u.following = u.following.filter(x => x !== other.id);
+        other.followers = other.followers.filter(x => x !== u.id);
+      } else if (action === 'addFollowing') {
+        if (!u.following.includes(other.id)) u.following.push(other.id);
+        if (!other.followers.includes(u.id)) other.followers.push(u.id);
+      }
+      saveState(); showToast('Takip listesi güncellendi!'); render();
+    }
+    function adminSaveSong(sid) {
+      const sg = (state.songs||[]).find(x=>x.id===sid); if(!sg) return;
+      sg.title = (document.getElementById('sgTitle_'+sid).value||'').trim() || sg.title;
+      sg.artist = (document.getElementById('sgArtist_'+sid).value||'').trim() || sg.artist;
+      sg.genre = document.getElementById('sgGenre_'+sid).value || 'Karışık';
+      saveState(); showToast('Altyapı güncellendi!'); render();
+    }
+    function adminDeleteSong(sid) {
+      state.songs = (state.songs||[]).filter(x=>x.id!==sid);
+      saveState(); showToast('Altyapı silindi.'); render();
+    }
     function giveCoins(uid, amt) { const u = state.users.find(x => x.id === uid); if (u) { u.coins += amt; saveState(); render(); showToast(`${amt} Coin eklendi!`); } }
     function giveGiftToInventory(uid, gid, qty) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
