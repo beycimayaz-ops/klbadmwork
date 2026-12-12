@@ -52,7 +52,13 @@
       { id: 'pop2026', name: '2026 Pop Düet Çerçevesi', weekly: false },
       { id: 'goldvoice', name: 'Altın Ses Çerçevesi', weekly: false },
       { id: 'w_duet', name: '1 Haftalık Düet Kazananı Çerçevesi', weekly: true },
-      { id: 'w_voice', name: '1 Haftalık Ses Yarışması Çerçevesi', weekly: true }
+      { id: 'w_voice', name: '1 Haftalık Ses Yarışması Çerçevesi', weekly: true },
+      { id: 'royal_crown', name: '👑 Altın Kraliyet (Animasyonlu)', weekly: false },
+      { id: 'neon_cyber', name: '⚡ Neon Siber (Animasyonlu)', weekly: false },
+      { id: 'flame_stage', name: '🔥 Alevli Sahne (Animasyonlu)', weekly: false },
+      { id: 'diamond_star', name: '💎 Elmas Yıldız (Animasyonlu)', weekly: false },
+      { id: 'galaxy_vip', name: '🌌 Galaksi VIP (Animasyonlu)', weekly: false },
+      { id: 'admin_elite', name: '🛡️ Siyah Elit Admin (Animasyonlu)', weekly: false }
     ];
 
     const TITLES_CATALOG = [
@@ -644,6 +650,7 @@
                 </div>
                 <div class="pt-2 border-t border-white/10 flex flex-wrap gap-2 items-center">
                   <button onclick="toggleShinyName('${matched.id}')" class="px-4 py-2 rounded-xl bg-slate-700 text-white font-bold">✨ Parlayan İsim: ${matched.shinyName ? 'AÇIK' : 'KAPALI'}</button>
+                  <button onclick="toggleUnlimitedArtistDuets('${matched.id}')" class="px-4 py-2 rounded-xl ${matched.unlimitedArtistDuets ? 'bg-sky-500 text-white' : 'bg-slate-700 text-slate-200'} font-bold">♾️ Resmi Sanatçı Süresiz Düet: ${matched.unlimitedArtistDuets ? 'AÇIK' : 'KAPALI'}</button>
                   <span class="text-slate-400">Not: Profil yazıları ve site içi rütbeler artık ayrı <strong>Site İçi Yetkiler</strong> sekmesindedir.</span>
                 </div>
               </div>
@@ -844,7 +851,7 @@
                   ${allViews.length ? allViews.map(v => `
                     <div class="flex justify-between items-center bg-[#08080b] px-3 py-2 rounded-xl border border-white/5">
                       <span><strong>${escapeHtml(getUserName(v.viewerId))}</strong> <span class="text-orange-400">(${countsByViewer[v.viewerId]} kez baktı)</span></span>
-                      <span class="text-slate-400 font-mono">${new Date(v.viewedAt).toLocaleString('tr-TR')}</span>
+                      <span class="text-slate-400 font-mono">${new Date(v.viewedAt).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })}</span>
                     </div>
                   `).join('') : '<p class="text-slate-500">Bu profile henüz bakan olmamış.</p>'}
                 </div>
@@ -1094,7 +1101,7 @@
       const inp = document.getElementById('repReply_' + rid);
       const txt = inp ? inp.value.trim() : '';
       if (!txt) { showToast('Lütfen bir yanıt yazın.'); return; }
-      const nowStr = new Date().toLocaleString('tr-TR');
+      const nowStr = new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' });
       r.thread = r.thread || [{ sender: 'user', text: r.detail || r.reason || '', time: r.createdAt || nowStr }];
       r.thread.push({ sender: 'admin', text: txt, time: nowStr });
       r.adminReply = txt;
@@ -1130,7 +1137,7 @@
     function resolveReport(rid) {
       const r = (state.reports || []).find(i => i.id === rid);
       if (!r) return;
-      const nowStr = new Date().toLocaleString('tr-TR');
+      const nowStr = new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' });
       r.thread = r.thread || [{ sender: 'user', text: r.detail || r.reason || '', time: r.createdAt || nowStr }];
       if (r.status !== 'Çözüldü' && r.status !== 'Kapatıldı') {
         r.thread.push({ sender: 'system', text: 'Bu şikayet kapanmıştır.', time: nowStr });
@@ -1149,6 +1156,14 @@
     function toggleShinyName(id) {
       const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
       u.shinyName = !u.shinyName; saveState(); showToast(u.shinyName ? '✨ Parlayan isim açıldı!' : 'Parlayan isim kapatıldı.'); render();
+    }
+    function toggleUnlimitedArtistDuets(id) {
+      const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
+      u.unlimitedArtistDuets = !u.unlimitedArtistDuets;
+      if (u.unlimitedArtistDuets && u.verified !== 'blue') u.verified = 'blue';
+      saveState();
+      showToast(u.unlimitedArtistDuets ? '♾️ Resmi Sanatçı (Mavi Tik) süresiz düet yetkisi açıldı!' : 'Resmi Sanatçı süresiz düet yetkisi kapatıldı.');
+      render();
     }
     function toggleOfficialAdmin(id) {
       const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
