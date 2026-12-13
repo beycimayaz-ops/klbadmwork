@@ -34,9 +34,18 @@
       { id: 'g10', name: 'Kraliçe Tacı', icon: '👸', cost: 2500 },
       { id: 'g11', name: 'Kral Tacı', icon: '👑', cost: 3500 },
       { id: 'g12', name: 'Altın Şato', icon: '🏰', cost: 5000 },
-      { id: 'kilab_badge', name: 'KILAB Resmi Arma (Adminin Verdiği Özel Hediye)', icon: '🛡️', cost: 0, adminOnly: true },
-      { id: 'kilab_star', name: 'KILAB Süper Yıldız (Adminin Verdiği Özel Hediye)', icon: '🔥', cost: 0, adminOnly: true },
-      { id: 'kilab_seal', name: 'KILAB Resmi Hesap Çok Beğendi (Adminin Verdiği Özel Hediye)', icon: '💠', cost: 0, adminOnly: true }
+      { id: 'g13', name: 'Altın Kulaklık', icon: '🎧', cost: 500 },
+      { id: 'g14', name: 'Grand Piyano', icon: '🎹', cost: 750 },
+      { id: 'g15', name: 'Şampiyonluk Kupası', icon: '🏆', cost: 2000 },
+      { id: 'g16', name: 'Uzay Gemisi', icon: '🛸', cost: 4000 },
+      { id: 'g17', name: 'Volkanik Sahne', icon: '🌋', cost: 7500 },
+      { id: 'kilab_badge', name: 'KILAB Resmi Arma (Sadece Panelden)', icon: '🛡️', cost: 0, adminOnly: true },
+      { id: 'kilab_star', name: 'KILAB Süper Yıldız (Sadece Panelden)', icon: '🔥', cost: 0, adminOnly: true },
+      { id: 'kilab_seal', name: 'KILAB Resmi Hesap Çok Beğendi (Sadece Panelden)', icon: '💠', cost: 0, adminOnly: true },
+      { id: 'kilab_live_crown', name: 'Canlı Yayın Admini Tacı (Sadece Panelden)', icon: '🔴', cost: 0, adminOnly: true },
+      { id: 'kilab_voice_medal', name: 'Sesli Oda Admini Madalyası (Sadece Panelden)', icon: '🎙️', cost: 0, adminOnly: true },
+      { id: 'kilab_inspector_seal', name: 'Müfettiş Admin Mührü (Sadece Panelden)', icon: '🕵️', cost: 0, adminOnly: true },
+      { id: 'kilab_assistant_flame', name: 'Admin Yardımcısı Alevi (Sadece Panelden)', icon: '⚡', cost: 0, adminOnly: true }
     ];
 
     const FRAMES_CATALOG = [
@@ -58,21 +67,44 @@
       { id: 'flame_stage', name: '🔥 Alevli Sahne (Animasyonlu)', weekly: false },
       { id: 'diamond_star', name: '💎 Elmas Yıldız (Animasyonlu)', weekly: false },
       { id: 'galaxy_vip', name: '🌌 Galaksi VIP (Animasyonlu)', weekly: false },
-      { id: 'admin_elite', name: '🛡️ Siyah Elit Admin (Animasyonlu)', weekly: false }
+      { id: 'admin_elite', name: '🛡️ Siyah Elit Admin (Kabartmalı)', weekly: false },
+      { id: 'live_admin', name: '🔴 Canlı Yayın Admini (Işıklı)', weekly: false },
+      { id: 'voice_admin', name: '🎙️ Sesli Oda Admini (Dalga)', weekly: false },
+      { id: 'inspector_admin', name: '🕵️ Müfettiş Admin (Zümrüt)', weekly: false },
+      { id: 'assistant_admin', name: '⚡ Admin Yardımcısı (Altın)', weekly: false },
+      { id: 'mod_orange', name: '🟠 Turuncu Moderatör (Kabartmalı)', weekly: false },
+      { id: 'cyber_prism', name: '🌈 Siber Prizma (Yanar Döner)', weekly: false },
+      { id: 'emerald_king', name: '💚 Zümrüt Şampiyon (Kabartmalı)', weekly: false },
+      { id: 'phoenix_aura', name: '🔥 Anka Alevi (Yarışma Ödülü)', weekly: false },
+      { id: 'crystal_ice', name: '❄️ Buz Kristali (Işıklı 3D)', weekly: false }
     ];
 
     const SITE_RANKS_CATALOG = [
       { id: 'lider_admin', label: '👑 Lider Admin', title: 'Lider Admin' },
       { id: 'admin', label: '🛡️ Admin', title: 'Admin' },
-      { id: 'moderator', label: '⚡ Moderatör', title: 'Moderatör' },
-      { id: 'stage_mod', label: '🎙️ Sahne Sorumlusu', title: 'Sahne Sorumlusu' }
+      { id: 'live_admin', label: '🔴 Canlı Yayın Admini', title: 'Canlı Yayın Admini' },
+      { id: 'voice_admin', label: '🎙️ Sesli Sohbet Odası Admini', title: 'Sesli Sohbet Odası Admini' },
+      { id: 'inspector_admin', label: '🕵️ Müfettiş Admin', title: 'Müfettiş Admin' },
+      { id: 'assistant_admin', label: '⚡ Admin Yardımcısı', title: 'Admin Yardımcısı' },
+      { id: 'moderator', label: '🟠 Moderatör', title: 'Moderatör' },
+      { id: 'stage_mod', label: '🎭 Sahne Sorumlusu', title: 'Sahne Sorumlusu' }
     ];
     const SITE_INAPP_PERMS = [
-      ['canMuteInRooms', 'Odalarda / Yayında Susturma'],
-      ['canKickInRooms', 'Odadan / Yayından Atma'],
+      ['canMuteInRooms', 'Canlı Yayında Susturma'],
+      ['canMuteInVoice', 'Sesli Odalarda Susturma'],
+      ['canKickInRooms', 'Canlı Yayından Atma / Engelleme'],
+      ['canKickInVoice', 'Sesli Odadan Atma / Engelleme'],
       ['canLockRooms', 'Kilitli / Gizli Odalara Girme & Kilitleme'],
-      ['canCloseRooms', 'Canlı Yayın / Sesli Oda Kapatma'],
-      ['canDeletePerfs', 'Kayıt / Yorum Kaldırma']
+      ['canCloseRooms', 'Canlı Yayın Kapatma'],
+      ['canCloseVoice', 'Sesli Sohbet Odası Kapatma'],
+      ['canHideRooms', 'Odaları Keşfetten Gizleme'],
+      ['canManageMics', 'Canlı Yayın 1. / 2. Mikrofon Yönetimi'],
+      ['canManageSeats', 'Sesli Oda Koltuk Kilitleme / İndirme'],
+      ['canDeletePerfs', 'Kayıt / Performans Kaldırma'],
+      ['canDeleteComments', 'Yorum / Sohbet Mesajı Silme'],
+      ['canDeleteSongs', 'Altyapı Kataloğundan Şarkı Silme'],
+      ['canSendOfficialNotice', 'Resmi Duyuru / Uyarı Gönderme'],
+      ['canBypassRoomLimits', 'Oda Kapasite / Sıra Sınırı Muafiyeti']
     ];
 
     const ALL_PERMS = [
@@ -129,6 +161,7 @@
     function setApiBase(url) { try { localStorage.setItem(API_BASE_KEY, (url || '').trim().replace(/\/$/, '')); } catch (e) {} syncFromRemote(true); }
     let state = loadState();
     let lastLocalWriteAt = 0;
+    let hasRemoteSynced = false;
     let roleDraftTitle = 'lider_admin';
     let roleDraftDur = 0;
     let reportSubTab = 'feedback';
@@ -144,7 +177,7 @@
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       if (syncChannel) syncChannel.postMessage({ type: 'state_updated' });
       const base = getApiBase();
-      if (base) {
+      if (base && hasRemoteSynced) {
         fetch(base + '/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state, fromAdmin: true }) })
           .then(() => { lastLocalWriteAt = Date.now(); })
           .catch(() => {});
@@ -158,6 +191,7 @@
         const res = await fetch(base + '/api/state');
         const data = await res.json();
         if (data && data.ok && data.state) {
+          hasRemoteSynced = true;
           state = data.state;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
           if (manual) showToast('Ana site sunucusuna bağlanıldı ve veriler çekildi!');
@@ -845,6 +879,7 @@
                   <button onclick="setVer('${matched.id}','none')" class="px-3 py-1.5 rounded bg-white/10">Tik Yok</button>
                   <button onclick="setVer('${matched.id}','green')" class="px-3 py-1.5 rounded bg-emerald-500 text-black font-bold">Yeşil Tik (Kullanıcı)</button>
                   <button onclick="setVer('${matched.id}','blue')" class="px-3 py-1.5 rounded bg-sky-500 text-white font-bold">Mavi Tik (Resmi Sanatçı)</button>
+                  <button onclick="setVer('${matched.id}','orange')" class="px-3 py-1.5 rounded bg-orange-500 border border-amber-200 text-white font-bold">Turuncu Tik (Moderatör)</button>
                   <button onclick="setVer('${matched.id}','black')" class="px-3 py-1.5 rounded bg-black border border-slate-300 text-white font-bold">Siyah Tik (Resmi Admin)</button>
                 </div>
                 <div class="pt-2 border-t border-white/10 space-y-2">
@@ -910,6 +945,10 @@
                   <input id="customCoinIn" type="number" value="1000" class="w-24 bg-[#08080b] border border-[#272732] rounded-xl px-2.5 py-1.5"/>
                   <button onclick="giveCoins('${matched.id}', Number(document.getElementById('customCoinIn').value||0))" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold">Coin Ekle</button>
                 </div>
+                <div class="flex flex-wrap gap-1.5 pt-2 border-t border-white/10">
+                  <span class="text-slate-400 mr-1 self-center">Hızlı Coin:</span>
+                  ${[500, 1000, 5000, 10000, 50000, 100000].map(amt => `<button onclick="giveCoins('${matched.id}', ${amt})" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-bold hover:bg-emerald-500/30">+${amt.toLocaleString('tr-TR')} 🪙</button>`).join('')}
+                </div>
               </div>
             ` : `<p class="text-xs text-slate-400">${uidSearch.vip ? 'Bu UID bulunamadı.' : 'İşlem yapmak için 10 haneli UID No girin.'}</p>`}
           </div>
@@ -961,7 +1000,15 @@
           </div>
         `;
       } else if (adminTab === 'explore' && hasPerm('canExplore')) {
-        body.innerHTML = `<div class="space-y-2"><h3 class="font-bold text-sm">Keşfet: Trendler & Haftanın Yıldızları Seçimi</h3>${perfs.map(p => `<div class="bg-[#121217] p-3 rounded-xl text-xs flex flex-wrap justify-between items-center gap-2"><span>${escapeHtml(p.caption)} (${p.listens} dinlenme)</span><div class="flex gap-2"><button onclick="toggleFeatured('featuredTrendIds','${p.id}')" class="px-3 py-1 rounded ${(state.featuredTrendIds || []).includes(p.id) ? 'orange-btn text-white' : 'bg-white/10'}">Trendlere Sabitle</button><button onclick="toggleFeatured('featuredStarIds','${p.id}')" class="px-3 py-1 rounded ${(state.featuredStarIds || []).includes(p.id) ? 'bg-amber-500 text-black font-bold' : 'bg-white/10'}">Haftanın Yıldızı Yap</button></div></div>`).join('')}</div>`;
+        const expCats = [
+          ['featuredTrendIds', '🔥 Trendler', 'orange-btn text-white'],
+          ['featuredStarIds', '🌟 Haftanın Yıldızı', 'bg-amber-500 text-black font-bold'],
+          ['featuredMonthlyIds', '🌙 Ayın Yıldızı', 'bg-sky-500 text-white font-bold'],
+          ['featuredTopLikedIds', '❤️ En Beğenilen', 'bg-rose-500 text-white font-bold'],
+          ['featuredTopDuetsIds', '👥 En Çok Düet', 'bg-indigo-500 text-white font-bold'],
+          ['featuredTopGroupsIds', '👨‍👩‍👧‍👦 En İyi Grup', 'bg-emerald-500 text-black font-bold']
+        ];
+        body.innerHTML = `<div class="space-y-2.5"><h3 class="font-bold text-sm">Keşfet: Trendler & 5 Öne Çıkan Sıralama Kategorisi</h3>${perfs.map(p => `<div class="bg-[#121217] p-3 rounded-xl text-xs flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2"><div><span class="font-bold">${escapeHtml(p.caption || 'Performans')}</span> <span class="text-slate-400">(${p.listens||0} dinlenme • ${(p.likes||[]).length} beğeni • ${escapeHtml(p.mode||'solo')})</span></div><div class="flex flex-wrap gap-1.5">${expCats.map(([ck, clbl, ccls]) => `<button onclick="toggleFeatured('${ck}','${p.id}')" class="px-2.5 py-1 rounded ${(state[ck] || []).includes(p.id) ? ccls : 'bg-white/10'}">${clbl}</button>`).join('')}</div></div>`).join('') || '<p class="text-xs text-slate-400">Henüz performans kaydı yok.</p>'}</div>`;
       } else if (adminTab === 'reports' && hasPerm('canReports')) {
         const allReps = state.reports || [];
         const isClosedRep = r => r.status === 'Çözüldü' || r.status === 'Kapatıldı';
@@ -1671,7 +1718,20 @@
       logAdminAction('Hediye Tanımlandı', `${u.displayName} (UID: ${u.uid}) -> ${g ? g.name : gid} x${qty}`);
       saveState(); render(); showToast(`${qty} adet hediye kullanıcının çantasına eklendi!`);
     }
-    function toggleFeatured(key, pid) { state[key] = state[key] || []; if (state[key].includes(pid)) state[key] = state[key].filter(x => x !== pid); else state[key].push(pid); saveState(); render(); }
+    function toggleFeatured(key, pid) {
+      state[key] = state[key] || [];
+      const wasIn = state[key].includes(pid);
+      if (wasIn) state[key] = state[key].filter(x => x !== pid);
+      else {
+        state[key].push(pid);
+        const p = (state.performances || []).find(x => x.id === pid);
+        if (p && p.ownerId) {
+          state.notifications = state.notifications || [];
+          state.notifications.unshift({ id: 'n' + Date.now() + Math.random().toString(36).slice(2,5), toUserId: p.ownerId, text: `Tebrikler! Kaydın Keşfet vitrinine taşındı!`, icon: '🌟', targetTab: 'explore', perfId: pid, read: false, time: 'Az önce', createdAt: Date.now() });
+        }
+      }
+      saveState(); render();
+    }
     async function changeMyCreds() {
       const cp = document.getElementById('cp').value, np = document.getElementById('np').value, npin = document.getElementById('npin').value.trim();
       try {
