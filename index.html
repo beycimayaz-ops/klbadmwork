@@ -85,8 +85,7 @@
       ['canSpyRooms', 'Odalar (Sustur/At/Ghost Ses)'],
       ['canReports', 'Şikayet & Feedback'],
       ['canAnnouncement', 'Sistem Duyurusu'],
-      ['canManageAdmins', 'Admin Ekleme & Yetki'],
-      ['canViewAuditLogs', 'Diğer Adminlerin İşlem Kayıtlarını (Log) Görme']
+      ['canManageAdmins', 'Admin Ekleme & Yetki']
     ];
 
     let admins = [];
@@ -166,30 +165,7 @@
     setInterval(() => { if (currentAdmin && getApiBase()) syncFromRemote(false); }, 4000);
     window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) { state = loadState(); if (currentAdmin) render(); } });
 
-    let auditAdminFilter = '';
-    function hasPerm(k) {
-      if (!currentAdmin) return false;
-      if (currentAdmin.isTeamLeader) return true;
-      if (k === 'canManageAdmins' || k === 'canViewAuditLogs') {
-        return !!(currentAdmin.perms && currentAdmin.perms[k]);
-      }
-      return !!(currentAdmin.unlimited || (currentAdmin.perms && currentAdmin.perms[k]));
-    }
-    function logAdminAction(action, detail) {
-      if (!currentAdmin) return;
-      state.adminLogs = state.adminLogs || [];
-      state.adminLogs.unshift({
-        id: 'alog_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-        adminId: currentAdmin.id,
-        adminUser: currentAdmin.user,
-        adminName: currentAdmin.displayName || currentAdmin.user,
-        action: String(action || ''),
-        detail: String(detail || ''),
-        time: new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }),
-        createdAt: Date.now()
-      });
-      if (state.adminLogs.length > 500) state.adminLogs = state.adminLogs.slice(0, 500);
-    }
+    function hasPerm(k) { return currentAdmin && (currentAdmin.isTeamLeader || currentAdmin.unlimited || (currentAdmin.perms && currentAdmin.perms[k])); }
     function getUserObj(uid) { return (state.users || []).find(x => x.id === uid) || null; }
     function getUserName(uid) { const u = getUserObj(uid); return u ? `${u.displayName} (@${u.username} • ${u.uid || '-'})` : 'Üye'; }
     function findByUid(uidStr) { const q = (uidStr || '').trim(); if (!q) return null; return (state.users || []).find(u => String(u.uid) === q) || null; }
@@ -437,7 +413,6 @@
       tabs.push(['songs', 'Altyapılar']);
       if (hasPerm('canReports')) tabs.push(['reports', 'Feedback & Şikayet']);
       if (hasPerm('canAnnouncement')) tabs.push(['announcement', 'Duyuru & Mesajlar']);
-      if (hasPerm('canViewAuditLogs')) tabs.push(['auditlogs', '📜 Admin İşlem Kayıtları']);
       if (hasPerm('canManageAdmins')) tabs.push(['admins', 'Adminler & Yetki']);
       if (!tabs.some(t => t[0] === adminTab)) adminTab = tabs[0][0];
       const users = state.users || [], perfs = state.performances || [];
@@ -998,43 +973,6 @@
             </div>
           </div>
         `;
-      } else if (adminTab === 'auditlogs' && hasPerm('canViewAuditLogs')) {
-        const logs = state.adminLogs || [];
-        const q = (auditAdminFilter || '').trim().toLowerCase();
-        const filteredLogs = logs.filter(l => !q || (l.adminUser || '').toLowerCase().includes(q) || (l.adminName || '').toLowerCase().includes(q) || (l.action || '').toLowerCase().includes(q) || (l.detail || '').toLowerCase().includes(q));
-        const uniqueAdmins = [...new Set(logs.map(l => l.adminUser).filter(Boolean))];
-        body.innerHTML = `
-          <div class="space-y-4">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-              <div>
-                <h3 class="font-bold text-sm text-orange-300">📜 Admin İşlem Kayıtları (${filteredLogs.length})</h3>
-                <p class="text-[11px] text-slate-400">Hangi adminin ne zaman hangi işlemi yaptığını yalnızca Team Leader (ayaz@kilab.tl) ve özel yetki verdiği adminler görebilir.</p>
-              </div>
-              <div class="flex gap-2">
-                <select onchange="auditAdminFilter=this.value; render();" class="bg-[#121217] border border-[#272732] rounded-xl px-3 py-1.5 text-xs">
-                  <option value="">Tüm Adminler</option>
-                  ${uniqueAdmins.map(au => `<option value="${escapeHtml(au)}" ${auditAdminFilter===au?'selected':''}>${escapeHtml(au)}</option>`).join('')}
-                </select>
-                <input id="auditFilterIn" value="${escapeHtml(auditAdminFilter)}" placeholder="Admin veya işlem ara..." class="bg-[#121217] border border-[#272732] rounded-xl px-3 py-1.5 text-xs"/>
-                <button onclick="auditAdminFilter=document.getElementById('auditFilterIn').value; render();" class="px-3.5 py-1.5 rounded-xl orange-btn text-xs font-bold text-white">Filtrele</button>
-              </div>
-            </div>
-            <div class="space-y-2 max-h-[540px] overflow-y-auto pr-1">
-              ${filteredLogs.length ? filteredLogs.map(l => `
-                <div class="bg-[#121217] p-3 rounded-xl border border-[#272732] text-xs flex flex-wrap justify-between items-start gap-2">
-                  <div class="space-y-0.5">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-bold">${escapeHtml(l.adminUser)}</span>
-                      <span class="font-bold text-white">${escapeHtml(l.action)}</span>
-                    </div>
-                    <div class="text-slate-300">${escapeHtml(l.detail)}</div>
-                  </div>
-                  <span class="text-[11px] text-slate-400 font-mono shrink-0">${escapeHtml(l.time || '')}</span>
-                </div>
-              `).join('') : '<p class="text-xs text-slate-400 py-6 text-center">Henüz kayıtlı admin işlemi yok.</p>'}
-            </div>
-          </div>
-        `;
       } else if (adminTab === 'admins' && hasPerm('canManageAdmins')) {
         body.innerHTML = `
           <div class="grid md:grid-cols-2 gap-6">
@@ -1054,29 +992,11 @@
               </select>
               <div id="siteUserPickBox" class="hidden"><select id="siteUserSel" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs">${users.map(u => `<option value="${u.id}">UID: ${escapeHtml(u.uid)} • @${escapeHtml(u.username)} (${escapeHtml(u.displayName)})</option>`).join('')}</select></div>
               <div class="grid grid-cols-2 gap-2"><input id="nu" placeholder="Admin Kullanıcı Adı" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs"/><input id="nn" placeholder="Ad Soyad" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs"/><input id="npw" type="password" placeholder="Şifre" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs"/><input id="npn" placeholder="PIN (4 hane)" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs"/></div>
-              <label class="flex items-center gap-2 text-xs font-bold text-orange-300"><input id="admUnlimitedChk" type="checkbox" class="accent-orange-500"/><span>Genel Operasyon Yetkileri (Sınırsız — Admin Yönetimi ve Log Hariç)</span></label>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">${ALL_PERMS.map(([k, lbl]) => `<label class="flex items-center gap-1.5"><input type="checkbox" class="new-perm accent-orange-500" value="${k}" ${(k !== 'canManageAdmins' && k !== 'canViewAuditLogs') ? 'checked' : ''}/><span>${lbl}</span></label>`).join('')}</div>
+              <label class="flex items-center gap-2 text-xs font-bold text-orange-300"><input id="admUnlimitedChk" type="checkbox" class="accent-orange-500"/><span>Sınırsız Yetki Ver</span></label>
+              <div class="grid grid-cols-2 gap-1.5 text-[11px]">${ALL_PERMS.map(([k, lbl]) => `<label class="flex items-center gap-1.5"><input type="checkbox" class="new-perm accent-orange-500" value="${k}" ${k !== 'canManageAdmins' ? 'checked' : ''}/><span>${lbl}</span></label>`).join('')}</div>
               <button onclick="createSubAdmin()" class="w-full py-2.5 rounded-xl orange-btn text-xs font-bold text-white">+ Admin Ekle</button>
             </div>
-            <div class="md:col-span-2 space-y-2.5">
-              <div class="text-xs font-bold text-slate-300">Kayıtlı Adminler (${admins.length}) — Her admin kendi kullanıcı adı, şifre ve PIN'i ile giriş yapar:</div>
-              ${admins.map(a => `
-                <div class="bg-[#121217] p-3.5 rounded-xl border border-white/10 text-xs space-y-2">
-                  <div class="flex justify-between items-center gap-2">
-                    <div><strong class="text-orange-300">${escapeHtml(a.user)}</strong> (${escapeHtml(a.displayName)}) • <span class="text-slate-400">${a.isTeamLeader ? '👑 Team Leader (Tam Yetki)' : (a.unlimited ? 'Genel Sınırsız' : 'Özel Yetkili Admin')}</span></div>
-                    ${!a.isTeamLeader ? `<button onclick="deleteSubAdmin('${a.id}')" class="px-2.5 py-1 rounded bg-rose-600/20 text-rose-400 font-bold">Sil</button>` : ''}
-                  </div>
-                  ${!a.isTeamLeader ? `
-                    <div class="flex flex-wrap gap-1.5 pt-1 border-t border-white/5">
-                      ${ALL_PERMS.map(([k, lbl]) => {
-                        const on = (a.perms && a.perms[k]) || (a.unlimited && k !== 'canManageAdmins' && k !== 'canViewAuditLogs');
-                        return `<button onclick="toggleSubAdminPerm('${a.id}', '${k}')" class="px-2 py-1 rounded-lg text-[10px] font-bold border ${on ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-white/5 border-white/10 text-slate-400'}">${on ? '✓' : '✕'} ${escapeHtml(lbl)}</button>`;
-                      }).join('')}
-                    </div>
-                  ` : ''}
-                </div>
-              `).join('')}
-            </div>
+            <div class="md:col-span-2 space-y-2">${admins.map(a => `<div class="bg-[#121217] p-3 rounded-xl text-xs flex justify-between items-center"><div><strong class="text-orange-300">${escapeHtml(a.user)}</strong> (${escapeHtml(a.displayName)}) • ${a.isTeamLeader ? 'Team Leader' : (a.unlimited ? 'Sınırsız' : 'Seçili Yetkiler')}</div>${!a.isTeamLeader ? `<button onclick="deleteSubAdmin('${a.id}')" class="text-rose-400 font-bold">Sil</button>` : ''}</div>`).join('')}</div>
           </div>
         `;
       }
@@ -1178,14 +1098,13 @@
       u.banReason = days > 0 ? `${days} gün süreyle hesap banlandı.` : 'Hesap süresiz olarak banlandı.';
       saveState(); render(); showToast(u.banReason);
     }
-    function unbanUser(uid) { const u = state.users.find(x => x.id === uid); if (u) { u.banned = false; u.banExpiresAt = null; u.banReason = ''; logAdminAction('Ban Kaldırıldı', `${u.displayName} (UID: ${u.uid})`); saveState(); render(); showToast('Ban kaldırıldı.'); } }
+    function unbanUser(uid) { const u = state.users.find(x => x.id === uid); if (u) { u.banned = false; u.banExpiresAt = null; u.banReason = ''; saveState(); render(); showToast('Ban kaldırıldı.'); } }
     function deleteUserAccount(uid) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
       state.users = state.users.filter(x => x.id !== uid);
       (state.liveRooms || []).forEach(r => { if (r.mic1UserId === uid) r.mic1UserId = null; if (r.mic2UserId === uid) r.mic2UserId = null; r.micQueue = (r.micQueue || []).filter(x => x !== uid); });
       (state.voiceRooms || []).forEach(v => { v.seats = (v.seats || []).map(s => s === uid ? null : s); });
       if (state.currentUserId === uid) state.currentUserId = null;
-      logAdminAction('Hesap Silindi', `${u.displayName} (UID: ${u.uid})`);
       saveState(); uidSearch.ban = ''; render(); showToast(`${u.displayName} (UID: ${u.uid}) hesabı kalıcı olarak silindi.`);
     }
     function banDeviceAndIP(ip, devId) {
@@ -1194,14 +1113,13 @@
       if (devId && !state.bannedDevices.includes(devId)) state.bannedDevices.push(devId);
       saveState(); render(); showToast('IP ve Cihaz süresiz olarak banlandı!');
     }
-    function setVer(uid, v) { const u = state.users.find(x => x.id === uid); if (u) { u.verified = v; logAdminAction('Tik İşlemi', `${u.displayName} (UID: ${u.uid}) -> ${v}`); saveState(); render(); showToast('Tik verildi!'); } }
+    function setVer(uid, v) { const u = state.users.find(x => x.id === uid); if (u) { u.verified = v; saveState(); render(); showToast('Tik verildi!'); } }
     function giveFrame(uid, fid) {
       const u = state.users.find(x => x.id === uid), fr = FRAMES_CATALOG.find(x => x.id === fid);
       if (!u || !fr) return;
       u.earnedFrames = u.earnedFrames || [];
       if (!u.earnedFrames.includes(fid)) u.earnedFrames.push(fid);
       u.activeFrame = fid;
-      logAdminAction('Çerçeve Verildi', `${u.displayName} (UID: ${u.uid}) -> ${fr.name}`);
       saveState(); render(); showToast(`${fr.name} verildi!`);
     }
     function giveTitle(uid, tid) {
@@ -1231,7 +1149,7 @@
       r.thread = r.thread || [{ sender: 'user', text: r.detail || r.reason || '', time: r.createdAt || nowStr }];
       r.thread.push({ sender: 'admin', text: txt, time: nowStr });
       r.adminReply = txt;
-      r.status = 'Yanıtlandı'; logAdminAction('Şikayet Yanıtlandı', `[${r.targetType}] ${r.reason} -> ${txt.slice(0,50)}`);
+      r.status = 'Yanıtlandı';
       r.repliedAt = nowStr;
       state.notifications = state.notifications || [];
       if (r.reporterId && r.reporterId !== 'misafir') {
@@ -1270,10 +1188,9 @@
       }
       r.status = 'Çözüldü';
       r.resolvedAt = nowStr;
-      logAdminAction('Şikayet Kapatıldı', `[${r.targetType}] ${r.reason}`);
       saveState(); render(); showToast('Şikayet çözüldü olarak kapatıldı ve arşive taşındı!');
     }
-    function giveVip(uid, days, plan = null) { const u = state.users.find(x => x.id === uid); if (u) { u.vipExpiresAt = Date.now() + days * 86400000; u.vipPlan = plan || (days >= 365 ? 'yearly' : 'monthly'); logAdminAction('VIP Verildi', `${u.displayName} (UID: ${u.uid}) -> ${u.vipPlan}`); saveState(); render(); showToast(plan==='unlimited' ? '♾️ Sınırsız VIP tanımlandı!' : 'VIP tanımlandı!'); } }
+    function giveVip(uid, days, plan = null) { const u = state.users.find(x => x.id === uid); if (u) { u.vipExpiresAt = Date.now() + days * 86400000; u.vipPlan = plan || (days >= 365 ? 'yearly' : 'monthly'); saveState(); render(); showToast(plan==='unlimited' ? '♾️ Sınırsız VIP tanımlandı!' : 'VIP tanımlandı!'); } }
     function revokeVip(id) { const u=(state.users||[]).find(x=>x.id===id); if(u){ u.vipExpiresAt=0; u.vipPlan='none'; saveState(); showToast('VIP kaldırıldı.'); render(); } }
     function grantAllFrames(id) {
       const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
@@ -1286,7 +1203,7 @@
     }
     function toggleUnlimitedArtistDuets(id) {
       const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
-      u.unlimitedArtistDuets = !u.unlimitedArtistDuets; logAdminAction('Resmi Sanatçı Süresiz Düet', `${u.displayName} (UID: ${u.uid}) -> ${u.unlimitedArtistDuets ? 'AÇIK' : 'KAPALI'}`);
+      u.unlimitedArtistDuets = !u.unlimitedArtistDuets;
       if (u.unlimitedArtistDuets && u.verified !== 'blue') u.verified = 'blue';
       saveState();
       showToast(u.unlimitedArtistDuets ? '♾️ Resmi Sanatçı (Mavi Tik) süresiz düet yetkisi açıldı!' : 'Resmi Sanatçı süresiz düet yetkisi kapatıldı.');
@@ -1353,7 +1270,7 @@
       state.songs = (state.songs||[]).filter(x=>x.id!==sid);
       saveState(); showToast('Altyapı silindi.'); render();
     }
-    function giveCoins(uid, amt) { const u = state.users.find(x => x.id === uid); if (u) { u.coins += amt; logAdminAction('Coin Eklendi', `${u.displayName} (UID: ${u.uid}) +${amt} Coin`); saveState(); render(); showToast(`${amt} Coin eklendi!`); } }
+    function giveCoins(uid, amt) { const u = state.users.find(x => x.id === uid); if (u) { u.coins += amt; saveState(); render(); showToast(`${amt} Coin eklendi!`); } }
     function giveGiftToInventory(uid, gid, qty) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
       u.giftInventory = u.giftInventory || {};
@@ -1371,79 +1288,23 @@
       } catch (e) { showToast('Sunucu hatası!'); }
     }
     async function createSubAdmin() {
-      const admType = document.getElementById('admTypeSel') ? document.getElementById('admTypeSel').value : 'standalone';
-      const siteUid = document.getElementById('siteUserSel') ? document.getElementById('siteUserSel').value : '';
       const user = document.getElementById('nu').value.trim().toLowerCase();
-      const displayName = document.getElementById('nn').value.trim() || user;
-      const pass = document.getElementById('npw').value.trim();
-      const pin = document.getElementById('npn').value.trim();
+      const displayName = document.getElementById('nn').value.trim() || user, pass = document.getElementById('npw').value, pin = document.getElementById('npn').value.trim();
       const unlimited = document.getElementById('admUnlimitedChk').checked;
-      if (!user || !pass || !pin) { showToast('Admin kullanıcı adı, şifre ve PIN zorunlu!'); return; }
-      const perms = {};
-      document.querySelectorAll('.new-perm:checked').forEach(c => perms[c.value] = true);
-      if (unlimited) {
-        ALL_PERMS.forEach(([k]) => { if (k !== 'canManageAdmins' && k !== 'canViewAuditLogs') perms[k] = true; });
-      }
+      if (!user || !pass || !pin) { showToast('Kullanıcı adı, şifre ve PIN zorunlu!'); return; }
+      const perms = {}; if (unlimited) ALL_PERMS.forEach(([k]) => perms[k] = true); else document.querySelectorAll('.new-perm:checked').forEach(c => perms[c.value] = true);
       try {
-        const res = await fetch('/api/admin/create', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
-          body: JSON.stringify({ user, displayName, pass, pin, unlimited, perms })
-        });
+        const res = await fetch('/api/admin/create', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken }, body: JSON.stringify({ user, displayName, pass, pin, unlimited, perms }) });
         const data = await res.json();
-        if (res.ok && data.ok) {
-          admins = data.admins || admins;
-          if ((admType === 'site_member' || admType === 'official_app') && siteUid) {
-            const su = (state.users || []).find(x => x.id === siteUid);
-            if (su && admType === 'official_app') {
-              su.isOfficialAdminAccount = true;
-              su.verified = 'black';
-              su.earnedFrames = [...new Set([...(su.earnedFrames || []), 'official-admin'])];
-              su.activeFrame = 'official-admin';
-            }
-          }
-          logAdminAction('Admin Eklendi', `${user} (${displayName}) admin olarak oluşturuldu`);
-          saveState();
-          showToast(`${user} admin hesabı oluşturuldu! Artık kendi bilgileriyle giriş yapabilir.`);
-          render();
-        } else {
-          showToast((data && data.error) || 'Admin eklenemedi!');
-        }
-      } catch (e) { showToast('Sunucu hatası! Admin sunucusuna ulaşılamadı.'); }
-    }
-    async function toggleSubAdminPerm(adminId, permKey) {
-      const adm = admins.find(a => a.id === adminId);
-      if (!adm || adm.isTeamLeader) return;
-      const nextPerms = { ...(adm.perms || {}) };
-      nextPerms[permKey] = !nextPerms[permKey];
-      try {
-        const res = await fetch('/api/admin/update-perms', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
-          body: JSON.stringify({ id: adminId, perms: nextPerms })
-        });
-        const data = await res.json();
-        if (res.ok && data.ok) {
-          admins = data.admins || admins;
-          logAdminAction('Admin Yetki Güncellendi', `${adm.user} -> ${permKey}: ${nextPerms[permKey] ? 'AÇIK' : 'KAPALI'}`);
-          saveState();
-          showToast('Yetki güncellendi!');
-          render();
-        } else showToast((data && data.error) || 'Yetki güncellenemedi!');
+        if (res.ok && data.ok) { admins = data.admins || admins; showToast(`${user} admin eklendi!`); render(); }
+        else showToast((data && data.error) || 'Admin eklenemedi!');
       } catch (e) { showToast('Sunucu hatası!'); }
     }
     async function deleteSubAdmin(id) {
-      const adm = admins.find(a => a.id === id);
       try {
         const res = await fetch('/api/admin/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken }, body: JSON.stringify({ id }) });
         const data = await res.json();
-        if (res.ok && data.ok) {
-          admins = data.admins || admins;
-          logAdminAction('Admin Silindi', adm ? adm.user : id);
-          saveState();
-          render();
-          showToast('Admin silindi.');
-        } else showToast((data && data.error) || 'Silinemedi!');
+        if (res.ok && data.ok) { admins = data.admins || admins; render(); showToast('Admin silindi.'); }
       } catch (e) {}
     }
     render();
