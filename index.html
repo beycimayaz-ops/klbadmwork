@@ -61,31 +61,38 @@
       { id: 'admin_elite', name: '🛡️ Siyah Elit Admin (Animasyonlu)', weekly: false }
     ];
 
-    const TITLES_CATALOG = [
+    const SITE_RANKS_CATALOG = [
       { id: 'lider_admin', label: '👑 Lider Admin', title: 'Lider Admin' },
       { id: 'admin', label: '🛡️ Admin', title: 'Admin' },
-      { id: 'yearly_duet_star', label: '🏆 Senelik Düet Yıldızı', title: 'Senelik Düet Yıldızı', weekly: false },
-      { id: 'pop2026', label: '🏆 2026 Pop Düet Şampiyonu', title: '2026 Pop Düet Şampiyonu', weekly: false },
-      { id: 'goldvoice', label: '🎖️ Altın Ses 2026', title: 'Altın Ses 2026', weekly: false },
-      { id: 'weekly_star', label: '🌟 Haftanın Yıldızı (7 Gün)', title: 'Haftanın Yıldızı', weekly: true },
-      { id: 'weekly_pop', label: '🎤 Haftanın Pop Yıldızı (7 Gün)', title: 'Haftanın Pop Yıldızı', weekly: true },
-      { id: 'weekly_rock', label: '🎸 Haftanın Rock Yıldızı (7 Gün)', title: 'Haftanın Rock Yıldızı', weekly: true },
-      { id: 'weekly_arabesk', label: '🎻 Haftanın Arabesk Yıldızı (7 Gün)', title: 'Haftanın Arabesk Yıldızı', weekly: true },
-      { id: 'weekly_thm', label: '🪕 Haftanın THM Yıldızı (7 Gün)', title: 'Haftanın THM Yıldızı', weekly: true },
-      { id: 'weekly_tsm', label: '🎼 Haftanın TSM Yıldızı (7 Gün)', title: 'Haftanın TSM Yıldızı', weekly: true },
-      { id: 'weekly_foreign', label: '🌍 Haftanın Yabancı Müzik Yıldızı (7 Gün)', title: 'Haftanın Yabancı Müzik Yıldızı', weekly: true }
+      { id: 'moderator', label: '⚡ Moderatör', title: 'Moderatör' },
+      { id: 'stage_mod', label: '🎙️ Sahne Sorumlusu', title: 'Sahne Sorumlusu' }
+    ];
+    const SITE_INAPP_PERMS = [
+      ['canMuteInRooms', 'Odalarda / Yayında Susturma'],
+      ['canKickInRooms', 'Odadan / Yayından Atma'],
+      ['canLockRooms', 'Kilitli / Gizli Odalara Girme & Kilitleme'],
+      ['canCloseRooms', 'Canlı Yayın / Sesli Oda Kapatma'],
+      ['canDeletePerfs', 'Kayıt / Yorum Kaldırma']
     ];
 
     const ALL_PERMS = [
-      ['canBan', 'Hesap Ban / Sil & IP/Cihaz Ban'],
+      ['canSpyRooms', 'Canlı & Sesli Odalar (Dinle/Sustur/At/Kilitle/Sil/Ghost)'],
+      ['canViewUsers', 'Kullanıcılar (UID) & Profil Yönetimi'],
+      ['canBan', 'Ban & Hesap Silme & IP/Cihaz Ban'],
       ['canVerify', 'Tik & Çerçeve (UID ile)'],
+      ['canSiteRoles', 'Site İçi Yetkiler & Rütbe'],
+      ['canManageArtistDuets', 'Sanatçı Düetleri (Süresiz Düet)'],
+      ['canViewViews', 'Profil Ziyaretleri'],
+      ['canViewMulti', 'Çoklu Hesap Tespiti'],
       ['canVipCoins', 'VIP & Coin (UID ile)'],
-      ['canGifts', 'Hediye Tanımlama (UID ile)'],
+      ['canGifts', 'Hediye Paneli (UID ile)'],
+      ['canViewTransactions', 'Coin & Hediye Satın Alma Kayıtları'],
       ['canExplore', 'Trend & Yıldız Seçimi'],
-      ['canSpyRooms', 'Odalar (Sustur/At/Ghost Ses)'],
+      ['canManageSongs', 'Altyapılar (Düzenle/Sil)'],
       ['canReports', 'Şikayet & Feedback'],
-      ['canAnnouncement', 'Sistem Duyurusu'],
-      ['canManageAdmins', 'Admin Ekleme & Yetki']
+      ['canAnnouncement', 'Duyuru & Mesajlar'],
+      ['canViewAuditLogs', 'Admin İşlem Kayıtları (Log)'],
+      ['canManageAdmins', 'Adminler & Yetki Yönetimi']
     ];
 
     let admins = [];
@@ -165,33 +172,168 @@
     setInterval(() => { if (currentAdmin && getApiBase()) syncFromRemote(false); }, 4000);
     window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) { state = loadState(); if (currentAdmin) render(); } });
 
-    function hasPerm(k) { return currentAdmin && (currentAdmin.isTeamLeader || currentAdmin.unlimited || (currentAdmin.perms && currentAdmin.perms[k])); }
+    let auditAdminFilter = '';
+    function hasPerm(k) {
+      if (!currentAdmin) return false;
+      if (currentAdmin.isTeamLeader) return true;
+      return !!(currentAdmin.perms && currentAdmin.perms[k]);
+    }
+    function logAdminAction(action, detail) {
+      if (!currentAdmin) return;
+      state.adminLogs = state.adminLogs || [];
+      state.adminLogs.unshift({
+        id: 'alog_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        adminId: currentAdmin.id,
+        adminUser: currentAdmin.user,
+        adminName: currentAdmin.displayName || currentAdmin.user,
+        action: String(action || ''),
+        detail: String(detail || ''),
+        time: new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }),
+        createdAt: Date.now()
+      });
+      if (state.adminLogs.length > 500) state.adminLogs = state.adminLogs.slice(0, 500);
+    }
     function getUserObj(uid) { return (state.users || []).find(x => x.id === uid) || null; }
     function getUserName(uid) { const u = getUserObj(uid); return u ? `${u.displayName} (@${u.username} • ${u.uid || '-'})` : 'Üye'; }
     function findByUid(uidStr) { const q = (uidStr || '').trim(); if (!q) return null; return (state.users || []).find(u => String(u.uid) === q) || null; }
     function showToast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 3200); }
     function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-    function enterStealthRoom(kind, roomId) {
-      enteredRoomKind = kind; enteredRoomId = roomId;
-      clearInterval(roomAudioTimer);
+    const AdminGhostRTC = {
+      ws: null,
+      peers: {},
+      localStream: null,
+      roomId: null,
+      connect(roomId) {
+        this.disconnect();
+        this.roomId = roomId;
+        const base = getApiBase();
+        if (!base || !base.startsWith('http')) return;
+        try {
+          const wsUrl = base.replace(/^http/, 'ws');
+          this.ws = new WebSocket(wsUrl);
+          this.ws.onopen = () => {
+            this.ws.send(JSON.stringify({ type: 'join-room', roomId }));
+          };
+          this.ws.onmessage = async (ev) => {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (msg.type === 'peer-joined' && msg.peerId) {
+                const pc = this.createPeer(msg.peerId);
+                const offer = await pc.createOffer({ offerToReceiveAudio: true });
+                await pc.setLocalDescription(offer);
+                this.ws.send(JSON.stringify({ type: 'webrtc-offer', targetPeerId: msg.peerId, offer }));
+              } else if (msg.type === 'webrtc-offer' && msg.fromPeerId) {
+                const pc = this.createPeer(msg.fromPeerId);
+                await pc.setRemoteDescription(new RTCSessionDescription(msg.offer));
+                const answer = await pc.createAnswer();
+                await pc.setLocalDescription(answer);
+                this.ws.send(JSON.stringify({ type: 'webrtc-answer', targetPeerId: msg.fromPeerId, answer }));
+              } else if (msg.type === 'webrtc-answer' && msg.fromPeerId) {
+                const pc = this.peers[msg.fromPeerId];
+                if (pc) await pc.setRemoteDescription(new RTCSessionDescription(msg.answer));
+              } else if (msg.type === 'webrtc-ice' && msg.fromPeerId && msg.candidate) {
+                const pc = this.peers[msg.fromPeerId];
+                if (pc) await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+              } else if (msg.type === 'peer-left' && msg.peerId) {
+                if (this.peers[msg.peerId]) { try { this.peers[msg.peerId].close(); } catch (e) {} delete this.peers[msg.peerId]; }
+                const el = document.getElementById('ghost_rtc_audio_' + msg.peerId);
+                if (el) el.remove();
+              }
+            } catch (e) {}
+          };
+        } catch (e) {}
+      },
+      createPeer(remoteId) {
+        if (this.peers[remoteId]) return this.peers[remoteId];
+        const pc = new RTCPeerConnection({
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+            { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+          ]
+        });
+        if (this.localStream) {
+          this.localStream.getTracks().forEach(t => pc.addTrack(t, this.localStream));
+        } else if (pc.addTransceiver) {
+          try { pc.addTransceiver('audio', { direction: 'sendrecv' }); } catch (e) {}
+        }
+        pc.onicecandidate = (e) => {
+          if (e.candidate && this.ws && this.ws.readyState === 1) {
+            this.ws.send(JSON.stringify({ type: 'webrtc-ice', targetPeerId: remoteId, candidate: e.candidate }));
+          }
+        };
+        pc.ontrack = (e) => {
+          let aud = document.getElementById('ghost_rtc_audio_' + remoteId);
+          if (!aud) {
+            aud = document.createElement('audio');
+            aud.id = 'ghost_rtc_audio_' + remoteId;
+            aud.autoplay = true;
+            aud.playsInline = true;
+            aud.muted = false;
+            aud.volume = 1.0;
+            aud.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;';
+            document.body.appendChild(aud);
+          }
+          aud.srcObject = (e.streams && e.streams[0]) ? e.streams[0] : new MediaStream([e.track]);
+          aud.play().catch(() => {});
+        };
+        this.peers[remoteId] = pc;
+        return pc;
+      },
+      async setMicStream(stream) {
+        this.localStream = stream;
+        const track = stream ? stream.getAudioTracks()[0] : null;
+        Object.values(this.peers).forEach(pc => {
+          const senders = pc.getSenders ? pc.getSenders() : [];
+          const audioSender = senders.find(s => (s.track && s.track.kind === 'audio') || !s.track);
+          if (audioSender) {
+            audioSender.replaceTrack(track).catch(() => { if (track) try { pc.addTrack(track, stream); } catch (e) {} });
+          } else if (track) {
+            try { pc.addTrack(track, stream); } catch (e) {}
+          }
+        });
+        if (this.ws && this.ws.readyState === 1) {
+          for (const [remoteId, pc] of Object.entries(this.peers)) {
+            try {
+              if (pc.signalingState !== 'stable') continue;
+              const offer = await pc.createOffer({ offerToReceiveAudio: true });
+              await pc.setLocalDescription(offer);
+              this.ws.send(JSON.stringify({ type: 'webrtc-offer', targetPeerId: remoteId, offer }));
+            } catch (e) {}
+          }
+        }
+      },
+      disconnect() {
+        this.roomId = null;
+        this.localStream = null;
+        Object.values(this.peers).forEach(pc => { try { pc.close(); } catch (e) {} });
+        this.peers = {};
+        if (this.ws) { try { this.ws.close(); } catch (e) {} this.ws = null; }
+        document.querySelectorAll('audio[id^="ghost_rtc_audio_"]').forEach(a => a.remove());
+      }
+    };
+
+    function unlockAdminGhostAudio() {
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) {
           if (!roomAudioCtx) roomAudioCtx = new AC();
           if (roomAudioCtx.state === 'suspended') roomAudioCtx.resume();
-          const play = () => {
-            if (!enteredRoomId || !roomAudioCtx) return;
-            const osc = roomAudioCtx.createOscillator(), g = roomAudioCtx.createGain();
-            osc.type = 'sine'; osc.frequency.setValueAtTime(240 + Math.random() * 120, roomAudioCtx.currentTime);
-            g.gain.setValueAtTime(0.02, roomAudioCtx.currentTime);
-            g.gain.exponentialRampToValueAtTime(0.001, roomAudioCtx.currentTime + 0.25);
-            osc.connect(g); g.connect(roomAudioCtx.destination); osc.start(); osc.stop(roomAudioCtx.currentTime + 0.25);
-          };
-          play();
-          roomAudioTimer = setInterval(play, 1200);
         }
       } catch (e) {}
+      document.querySelectorAll('audio[id^="ghost_rtc_audio_"]').forEach(a => {
+        a.muted = false; a.volume = 1.0;
+        a.play().catch(() => {});
+      });
+    }
+
+    function enterStealthRoom(kind, roomId) {
+      enteredRoomKind = kind; enteredRoomId = roomId;
+      clearInterval(roomAudioTimer);
+      unlockAdminGhostAudio();
+      AdminGhostRTC.connect((kind === 'live' ? 'live_' : 'voice_') + roomId);
       render();
     }
 
@@ -199,13 +341,14 @@
       ghostEffect = fx;
       if (!ghostAudioCtx || !ghostGainNode) return;
       const t = ghostAudioCtx.currentTime;
-      ghostGainNode.gain.setTargetAtTime(2.6, t, 0.03);
+      ghostGainNode.gain.setTargetAtTime(2.4, t, 0.03);
       if (ghostWetGain) ghostWetGain.gain.setTargetAtTime(fx === 'clean' ? 0 : (fx === 'studio' ? 0.25 : 0.55), t, 0.04);
       if (ghostDelay) ghostDelay.delayTime.setTargetAtTime(fx === 'echo' ? 0.28 : 0.09, t, 0.04);
     }
 
     function stopGhostMic(skipRender = false) {
       ghostMicActive = false;
+      AdminGhostRTC.setMicStream(null);
       if (ghostMicStream) { ghostMicStream.getTracks().forEach(t => t.stop()); ghostMicStream = null; }
       if (ghostAudioCtx) { try { ghostAudioCtx.close(); } catch (e) {} ghostAudioCtx = null; ghostGainNode = null; ghostWetGain = null; ghostDelay = null; }
       if (enteredRoomId) {
@@ -226,6 +369,7 @@
       if (ghostMicActive) { stopGhostMic(); showToast('Ghost mikrofon kapatıldı.'); return; }
       try {
         ghostMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        let outStream = ghostMicStream;
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) {
           ghostAudioCtx = new AC();
@@ -233,23 +377,71 @@
           const comp = ghostAudioCtx.createDynamicsCompressor();
           comp.threshold.value = -24; comp.ratio.value = 6;
           ghostGainNode = ghostAudioCtx.createGain();
-          ghostGainNode.gain.value = 2.6;
+          ghostGainNode.gain.value = 2.4;
           ghostDelay = ghostAudioCtx.createDelay(1.0);
           ghostWetGain = ghostAudioCtx.createGain();
+          const dest = ghostAudioCtx.createMediaStreamDestination();
           srcNode.connect(comp); comp.connect(ghostGainNode);
-          ghostGainNode.connect(ghostAudioCtx.destination);
-          ghostGainNode.connect(ghostDelay); ghostDelay.connect(ghostWetGain); ghostWetGain.connect(ghostAudioCtx.destination);
+          ghostGainNode.connect(dest);
+          ghostGainNode.connect(ghostDelay); ghostDelay.connect(ghostWetGain); ghostWetGain.connect(dest);
           setGhostEffect(ghostEffect);
+          outStream = dest.stream;
         }
-      } catch (e) {}
+        await AdminGhostRTC.setMicStream(outStream);
+      } catch (e) {
+        showToast('Mikrofon izni alınamadı!');
+        return;
+      }
       ghostMicActive = true;
       room.ghostAdminSpeaking = { active: true, effect: ghostEffect, label: 'KILAB Yetkili Ses Kanalı', updatedAt: Date.now() };
+      logAdminAction('Ghost Mikrofon Açıldı', `${enteredRoomKind === 'live' ? 'Canlı Yayın' : 'Sesli Oda'}: ${room.title}`);
       saveState();
-      showToast('Ghost mikrofon yüksek ses + efekt desteğiyle açıldı!');
+      showToast('Ghost mikrofon gerçek zamanlı olarak odaya bağlandı!');
       render();
     }
 
-    function exitStealthRoom() { stopGhostMic(true); enteredRoomId = null; enteredRoomKind = null; clearInterval(roomAudioTimer); render(); }
+    function toggleRoomLock(kind, roomId) {
+      const room = kind === 'live' ? (state.liveRooms || []).find(x => x.id === roomId) : (state.voiceRooms || []).find(x => x.id === roomId);
+      if (!room) return;
+      room.isLocked = !room.isLocked;
+      room.updatedAt = Date.now();
+      logAdminAction(room.isLocked ? 'Oda Kilitlendi' : 'Oda Kilidi Açıldı', `${kind === 'live' ? 'Canlı Yayın' : 'Sesli Oda'}: ${room.title}`);
+      saveState();
+      showToast(room.isLocked ? 'Oda kilitlendi.' : 'Oda kilidi açıldı.');
+      render();
+    }
+
+    function toggleRoomHide(kind, roomId) {
+      const room = kind === 'live' ? (state.liveRooms || []).find(x => x.id === roomId) : (state.voiceRooms || []).find(x => x.id === roomId);
+      if (!room) return;
+      room.isHidden = !room.isHidden;
+      room.updatedAt = Date.now();
+      logAdminAction(room.isHidden ? 'Oda Gizlendi' : 'Oda Görünür Yapıldı', `${kind === 'live' ? 'Canlı Yayın' : 'Sesli Oda'}: ${room.title}`);
+      saveState();
+      showToast(room.isHidden ? 'Oda gizlendi.' : 'Oda tekrar görünür yapıldı.');
+      render();
+    }
+
+    function adminDeleteRoom(kind, roomId) {
+      const listKey = kind === 'live' ? 'liveRooms' : 'voiceRooms';
+      const room = (state[listKey] || []).find(x => x.id === roomId);
+      state[listKey] = (state[listKey] || []).filter(x => x.id !== roomId);
+      if (enteredRoomId === roomId) exitStealthRoom();
+      logAdminAction(kind === 'live' ? 'Canlı Yayın Kapatıldı/Silindi' : 'Sesli Oda Kapatıldı/Silindi', room ? room.title : roomId);
+      const base = getApiBase();
+      if (base) {
+        fetch(base + '/api/admin/close-room', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind, roomId })
+        }).catch(() => {});
+      }
+      saveState();
+      showToast(kind === 'live' ? 'Canlı yayın kapatıldı ve silindi.' : 'Sesli oda kapatıldı ve silindi.');
+      render();
+    }
+
+    function exitStealthRoom() { stopGhostMic(true); AdminGhostRTC.disconnect(); enteredRoomId = null; enteredRoomKind = null; clearInterval(roomAudioTimer); render(); }
 
     function toggleRoomMute(kind, roomId, userId) {
       const room = kind === 'live' ? (state.liveRooms || []).find(x => x.id === roomId) : (state.voiceRooms || []).find(x => x.id === roomId);
@@ -400,20 +592,23 @@
 
       const tabs = [];
       if (hasPerm('canSpyRooms')) tabs.push(['rooms', 'Canlı & Sesli Odalar']);
-      tabs.push(['users', 'Kullanıcılar (UID)']);
+      if (hasPerm('canViewUsers')) tabs.push(['users', 'Kullanıcılar (UID)']);
       if (hasPerm('canBan')) tabs.push(['bans', 'Ban & Hesap Silme']);
       if (hasPerm('canVerify')) tabs.push(['verify', 'Tik & Çerçeve']);
-      if (hasPerm('canVerify')) tabs.push(['roles', 'Site İçi Yetkiler']);
-      if (hasPerm('canVerify')) tabs.push(['artist_duets', '♾️ Sanatçı Düetleri']);
-      tabs.push(['views', 'Profil Ziyaretleri']);
-      tabs.push(['multi', 'Çoklu Hesap Tespiti']);
+      if (hasPerm('canSiteRoles')) tabs.push(['roles', 'Site İçi Yetkiler']);
+      if (hasPerm('canManageArtistDuets')) tabs.push(['artist_duets', '♾️ Sanatçı Düetleri']);
+      if (hasPerm('canViewViews')) tabs.push(['views', 'Profil Ziyaretleri']);
+      if (hasPerm('canViewMulti')) tabs.push(['multi', 'Çoklu Hesap Tespiti']);
       if (hasPerm('canVipCoins')) tabs.push(['vip', 'VIP & Coin']);
       if (hasPerm('canGifts')) tabs.push(['gifts', 'Hediye Paneli']);
+      if (hasPerm('canViewTransactions')) tabs.push(['transactions', '🪙 Coin & Hediye Kayıtları']);
       if (hasPerm('canExplore')) tabs.push(['explore', 'Trend & Yıldız']);
-      tabs.push(['songs', 'Altyapılar']);
+      if (hasPerm('canManageSongs')) tabs.push(['songs', 'Altyapılar']);
       if (hasPerm('canReports')) tabs.push(['reports', 'Feedback & Şikayet']);
       if (hasPerm('canAnnouncement')) tabs.push(['announcement', 'Duyuru & Mesajlar']);
+      if (hasPerm('canViewAuditLogs')) tabs.push(['auditlogs', '📜 Admin İşlem Kayıtları']);
       if (hasPerm('canManageAdmins')) tabs.push(['admins', 'Adminler & Yetki']);
+      if (!tabs.length) tabs.push(['noperm', 'Yetki Yok']);
       if (!tabs.some(t => t[0] === adminTab)) adminTab = tabs[0][0];
       const users = state.users || [], perfs = state.performances || [];
 
@@ -471,11 +666,14 @@
                       <option value="echo" ${ghostEffect==='echo'?'selected':''}>Eko / Yankı</option>
                       <option value="warm" ${ghostEffect==='warm'?'selected':''}>Sıcak Vokal</option>
                     </select>
+                    <button onclick="toggleRoomLock('${enteredRoomKind}', '${room.id}')" class="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold text-slate-200">${room.isLocked ? '🔓 Kilidi Aç' : '🔒 Kilitle'}</button>
+                    <button onclick="toggleRoomHide('${enteredRoomKind}', '${room.id}')" class="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold text-slate-200">${room.isHidden ? '👁️ Göster' : '🙈 Gizle'}</button>
+                    <button onclick="adminDeleteRoom('${enteredRoomKind}', '${room.id}')" class="px-3 py-2 rounded-xl bg-rose-800 text-xs font-bold text-white">🗑️ Kapat & Sil</button>
                     <button onclick="exitStealthRoom()" class="px-4 py-2 rounded-xl bg-rose-600 text-xs font-bold text-white">Odadan Çık</button>
                   </div>
                 </div>
                 <div class="bg-[#121217] p-4 rounded-xl border border-orange-500/30 text-xs space-y-2">
-                  <div class="text-emerald-400 font-bold">🔊 Oda ses akışı ve konuşmalar aktif — ${enteredRoomKind === 'live' ? '2 mikrofon dolu olsa bile' : '8 koltuk dolu olsa bile'} Ghost Sesin tüm odaya ulaşır.</div>
+                  <div class="flex flex-wrap justify-between items-center gap-2"><span class="text-emerald-400 font-bold">🔊 Oda ses akışı ve konuşmalar aktif — ${enteredRoomKind === 'live' ? '2 mikrofon dolu olsa bile' : '8 koltuk dolu olsa bile'} Ghost Sesin tüm odaya ulaşır.</span><button onclick="unlockAdminGhostAudio(); AdminGhostRTC.connect('${enteredRoomKind==='live'?'live_':'voice_'}${room.id}'); showToast('Ses bağlantısı yenilendi!');" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold">🔊 Sesi Aç / Yenile</button></div>
                   ${enteredRoomKind === 'live'
                     ? `<div>Mikrofon 1: <strong>${room.mic1UserId ? escapeHtml(getUserName(room.mic1UserId)) : 'Boş'}</strong> • Mikrofon 2: <strong>${room.mic2UserId ? escapeHtml(getUserName(room.mic2UserId)) : 'Boş'}</strong></div>`
                     : `<div>Sesli Koltuklar (${(room.seats || []).filter(Boolean).length}/8): <strong>${(room.seats || []).filter(Boolean).map(getUserName).join(', ') || 'Kimse yok'}</strong></div>`}
@@ -527,9 +725,14 @@
                 <h3 class="text-sm font-bold">Canlı Yayınlar (${lives.length})</h3>
                 ${lives.map(r => `
                   <div class="bg-[#121217] p-4 rounded-2xl border border-[#272732] space-y-2 text-xs">
-                    <div class="flex justify-between items-center gap-2">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
                       <strong>${escapeHtml(r.title)} ${r.isLocked ? '🔒' : ''} ${r.isHidden ? '🙈' : ''}</strong>
-                      <button onclick="enterStealthRoom('live', '${r.id}')" class="px-3 py-1.5 rounded-full orange-btn text-white font-bold">İçeri Gir</button>
+                      <div class="flex flex-wrap gap-1.5">
+                        <button onclick="toggleRoomLock('live', '${r.id}')" class="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 font-bold">${r.isLocked ? '🔓 Aç' : '🔒 Kilitle'}</button>
+                        <button onclick="toggleRoomHide('live', '${r.id}')" class="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 font-bold">${r.isHidden ? '👁️ Göster' : '🙈 Gizle'}</button>
+                        <button onclick="adminDeleteRoom('live', '${r.id}')" class="px-2.5 py-1 rounded-lg bg-rose-700 text-white font-bold">🗑️ Sil</button>
+                        <button onclick="enterStealthRoom('live', '${r.id}')" class="px-3 py-1 rounded-full orange-btn text-white font-bold">İçeri Gir</button>
+                      </div>
                     </div>
                     <div class="text-slate-400">Mik 1: ${r.mic1UserId ? escapeHtml(getUserName(r.mic1UserId)) : 'Boş'} • Mik 2: ${r.mic2UserId ? escapeHtml(getUserName(r.mic2UserId)) : 'Boş'}</div>
                   </div>
@@ -539,9 +742,14 @@
                 <h3 class="text-sm font-bold">Sesli Sohbet Odaları (${voices.length})</h3>
                 ${voices.map(v => `
                   <div class="bg-[#121217] p-4 rounded-2xl border border-[#272732] space-y-2 text-xs">
-                    <div class="flex justify-between items-center gap-2">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
                       <strong>${escapeHtml(v.title)} ${v.isLocked ? '🔒' : ''} ${v.isHidden ? '🙈' : ''}</strong>
-                      <button onclick="enterStealthRoom('voice', '${v.id}')" class="px-3 py-1.5 rounded-full orange-btn text-white font-bold">İçeri Gir</button>
+                      <div class="flex flex-wrap gap-1.5">
+                        <button onclick="toggleRoomLock('voice', '${v.id}')" class="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 font-bold">${v.isLocked ? '🔓 Aç' : '🔒 Kilitle'}</button>
+                        <button onclick="toggleRoomHide('voice', '${v.id}')" class="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 font-bold">${v.isHidden ? '👁️ Göster' : '🙈 Gizle'}</button>
+                        <button onclick="adminDeleteRoom('voice', '${v.id}')" class="px-2.5 py-1 rounded-lg bg-rose-700 text-white font-bold">🗑️ Sil</button>
+                        <button onclick="enterStealthRoom('voice', '${v.id}')" class="px-3 py-1 rounded-full orange-btn text-white font-bold">İçeri Gir</button>
+                      </div>
                     </div>
                     <div class="text-slate-400">Koltuklar: ${(v.seats || []).filter(Boolean).length}/8 dolu</div>
                   </div>
@@ -550,7 +758,7 @@
             </div>
           </div>
         `;
-      } else if (adminTab === 'users') {
+      } else if (adminTab === 'users' && hasPerm('canViewUsers')) {
         const q = (uidSearch.users || '').trim().toLowerCase();
         const list = q ? users.filter(u => String(u.uid) === q || (u.username||'').toLowerCase().includes(q) || (u.displayName||'').toLowerCase().includes(q) || (u.email||'').toLowerCase().includes(q)) : users;
         body.innerHTML = `
@@ -563,7 +771,7 @@
                 ${q ? `<button onclick="uidSearch.users=''; render();" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs">Tümü</button>` : ''}
               </div>
             </div>
-            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="text-slate-400 border-b border-white/10"><tr><th class="py-2">10 Haneli UID</th><th>Nick & Ad Soyad</th><th>E-posta & IP</th><th>Yetki / Parlama</th><th>Çevrimiçi (Gerçek)</th><th>İşlem</th></tr></thead><tbody class="divide-y divide-white/5">${list.map(u => `<tr><td class="py-2.5 font-mono font-bold text-orange-400">${escapeHtml(u.uid || 'Atanmadı')}</td><td class="font-bold">@${escapeHtml(u.username)} • ${escapeHtml(u.displayName)}</td><td>${escapeHtml(u.email || 'Kayıt yok')}</td><td><div class="flex flex-wrap gap-1"><button onclick="toggleOfficialAdmin('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.isOfficialAdminAccount ? 'bg-black border border-slate-300 text-white' : 'bg-white/10 text-slate-300'}">${u.isOfficialAdminAccount ? '✓ Resmi Admin' : 'Standart'}</button><button onclick="toggleShinyName('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-300'}">${u.shinyName ? '✨ Parlak: AÇIK' : '✨ Parlak: KAPALI'}</button></div></td><td>${u.isOnline ? `<span class="text-emerald-400 font-bold">🟢 Çevrimiçi${u.privacy && u.privacy.showOnlineStatus === false ? ' (Gizli)' : ''}</span>` : '<span class="text-slate-500">⚫ Çevrimdışı</span>'}</td><td><button onclick="selectedManageUserId='${u.id}'; render();" class="px-2.5 py-1 rounded ${selectedManageUserId===u.id ? 'bg-emerald-600' : 'bg-orange-600'} text-white font-bold text-[11px]">${selectedManageUserId===u.id ? 'Açık' : 'Yönet'}</button></td></tr>`).join('')}</tbody></table></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="text-slate-400 border-b border-white/10"><tr><th class="py-2">10 Haneli UID</th><th>Nick & Ad Soyad</th><th>E-posta & Şifre (KVKK)</th><th>Yetki / Parlama</th><th>Çevrimiçi (Gerçek)</th><th>İşlem</th></tr></thead><tbody class="divide-y divide-white/5">${list.map(u => `<tr><td class="py-2.5 font-mono font-bold text-orange-400">${escapeHtml(u.uid || 'Atanmadı')}</td><td class="font-bold">@${escapeHtml(u.username)} • ${escapeHtml(u.displayName)}</td><td><div>${escapeHtml(u.email || 'Kayıt yok')}</div><div class="text-[10px] ${u.hasPassword ? 'text-emerald-400 font-mono' : 'text-slate-500'}">${u.hasPassword ? '🔐 ••••••••' : 'Şifre yok'}</div></td><td><div class="flex flex-wrap gap-1"><button onclick="toggleOfficialAdmin('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.isOfficialAdminAccount ? 'bg-black border border-slate-300 text-white' : 'bg-white/10 text-slate-300'}">${u.isOfficialAdminAccount ? '✓ Resmi Admin' : 'Standart'}</button><button onclick="toggleShinyName('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-300'}">${u.shinyName ? '✨ Parlak: AÇIK' : '✨ Parlak: KAPALI'}</button></div></td><td>${u.isOnline ? `<span class="text-emerald-400 font-bold">🟢 Çevrimiçi${u.privacy && u.privacy.showOnlineStatus === false ? ' (Gizli)' : ''}</span>` : '<span class="text-slate-500">⚫ Çevrimdışı</span>'}</td><td><button onclick="selectedManageUserId='${u.id}'; render();" class="px-2.5 py-1 rounded ${selectedManageUserId===u.id ? 'bg-emerald-600' : 'bg-orange-600'} text-white font-bold text-[11px]">${selectedManageUserId===u.id ? 'Açık' : 'Yönet'}</button></td></tr>`).join('')}</tbody></table></div>
             ${renderManageUserPanel(users.find(u => u.id === selectedManageUserId) || (list.length === 1 ? list[0] : null))}
             ${q && list.length === 1 ? (() => {
               const target = list[0];
@@ -657,7 +865,7 @@
             ` : `<p class="text-xs text-slate-400">${uidSearch.verify ? 'Bu UID numarasına sahip kullanıcı bulunamadı.' : 'İşlem yapmak için yukarıya 10 haneli UID No yazıp Kullanıcıyı Bul butonuna basın.'}</p>`}
           </div>
         `;
-      } else if (adminTab === 'artist_duets' && hasPerm('canVerify')) {
+      } else if (adminTab === 'artist_duets' && hasPerm('canManageArtistDuets')) {
         const matched = findByUid(uidSearch.artist_duets);
         const artistPerfs = matched ? perfs.filter(p => p.ownerId === matched.id && p.mode === 'open-duet') : [];
         body.innerHTML = `
@@ -706,7 +914,7 @@
             ` : `<p class="text-xs text-slate-400">${uidSearch.vip ? 'Bu UID bulunamadı.' : 'İşlem yapmak için 10 haneli UID No girin.'}</p>`}
           </div>
         `;
-      } else if (adminTab === 'songs') {
+      } else if (adminTab === 'songs' && hasPerm('canManageSongs')) {
         const songs = state.songs || [];
         body.innerHTML = `
           <div class="space-y-4">
@@ -833,50 +1041,108 @@
             </div>
           </div>
         `;
-      } else if (adminTab === 'roles' && hasPerm('canVerify')) {
+      } else if (adminTab === 'roles' && hasPerm('canSiteRoles')) {
         const matched = findByUid(uidSearch.roles);
-        const isForeverOnly = roleDraftTitle === 'lider_admin' || roleDraftTitle === 'admin';
+        const sitePermObj = (matched && matched.sitePerms) || {};
         body.innerHTML = `
-          <div class="space-y-4 max-w-3xl">
-            <h3 class="font-bold text-sm text-orange-300">Site İçi Profil Yazıları & Rütbeler (Tik Kısmından Ayrı)</h3>
-            <p class="text-xs text-slate-400">Lider Admin ve Admin yazıları süresizdir (süre yazmaz) ve site içi ek yetki vermez; yalnızca profilde rütbe olarak görünür. Diğer yazılar için süre seçebilirsin.</p>
+          <div class="space-y-4 max-w-4xl">
+            <h3 class="font-bold text-sm text-orange-300">🛡️ Site İçi Admin Rütbesi & Site İçi Yetkiler (Panel Yetkilerinden Ayrı)</h3>
+            <p class="text-xs text-slate-400">Buradan verdiğin rütbe ve site içi yetkiler yalnızca ana sitede geçerlidir (Admin Paneli yetkilerinden bağımsızdır). Aynı kişinin birden fazla site hesabı varsa her birine UID ile ayrı ayrı site içi yetki verebilir veya bir Admin Paneli hesabına entegre edebilirsin.</p>
             <div class="flex gap-2">
               <input id="uidRolesIn" value="${escapeHtml(uidSearch.roles)}" placeholder="10 Haneli UID No girin..." class="flex-1 bg-[#121217] border border-[#272732] rounded-xl px-3.5 py-2.5 text-sm font-mono"/>
               <button onclick="uidSearch.roles=document.getElementById('uidRolesIn').value; render();" class="px-5 py-2.5 rounded-xl orange-btn text-xs font-bold text-white">Kullanıcıyı Bul</button>
             </div>
             ${matched ? `
-              <div class="bg-[#121217] p-4 rounded-2xl border border-orange-500/40 space-y-3 text-xs">
-                <div><strong>${escapeHtml(matched.displayName)}</strong> (@${escapeHtml(matched.username)}) • UID: <span class="font-mono text-orange-300">${escapeHtml(matched.uid)}</span></div>
-                <div class="grid sm:grid-cols-2 gap-2">
+              <div class="bg-[#121217] p-4 rounded-2xl border border-orange-500/40 space-y-4 text-xs">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                  <div><strong>${escapeHtml(matched.displayName)}</strong> (@${escapeHtml(matched.username)}) • UID: <span class="font-mono text-orange-300">${escapeHtml(matched.uid)}</span></div>
+                  <div class="text-slate-400">Mevcut Rütbe: <strong class="text-white">${escapeHtml(matched.activeTitle || 'Yok')}</strong></div>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-2 items-end border-t border-white/10 pt-3">
                   <div>
-                    <label class="text-[11px] text-slate-400">Profil Yazısı / Rütbe Seç</label>
-                    <select id="roleTitleSel" onchange="roleDraftTitle=this.value; if(this.value==='lider_admin'||this.value==='admin'){ roleDraftDur=0; } render();" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 mt-1">
-                      ${TITLES_CATALOG.map(t => `<option value="${t.id}" ${roleDraftTitle===t.id?'selected':''}>${escapeHtml(t.label)}</option>`).join('')}
+                    <label class="text-[11px] text-slate-400">Site İçi Admin Rütbesi Seç</label>
+                    <select id="roleTitleSel" onchange="roleDraftTitle=this.value;" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 mt-1">
+                      ${SITE_RANKS_CATALOG.map(t => `<option value="${t.id}" ${roleDraftTitle===t.id?'selected':''}>${escapeHtml(t.label)}</option>`).join('')}
                     </select>
                   </div>
-                  <div>
-                    <label class="text-[11px] text-slate-400">Süre Seç</label>
-                    <select id="roleDurSel" ${isForeverOnly ? 'disabled' : ''} onchange="roleDraftDur=Number(this.value);" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 mt-1 ${isForeverOnly ? 'opacity-60' : ''}">
-                      ${isForeverOnly ? '<option value="0" selected>Süresiz (Kalıcı Rütbe)</option>' : `
-                        <option value="7" ${roleDraftDur===7?'selected':''}>7 Gün</option>
-                        <option value="14" ${roleDraftDur===14?'selected':''}>14 Gün</option>
-                        <option value="30" ${roleDraftDur===30?'selected':''}>1 Ay (30 Gün)</option>
-                        <option value="90" ${roleDraftDur===90?'selected':''}>3 Ay (90 Gün)</option>
-                        <option value="0" ${roleDraftDur===0?'selected':''}>Sınırsız</option>
-                      `}
-                    </select>
+                  <div class="flex gap-2">
+                    <button onclick="giveSiteRank('${matched.id}', document.getElementById('roleTitleSel').value)" class="flex-1 px-4 py-2 rounded-xl orange-btn text-white font-bold">Rütbe Ver</button>
+                    <button onclick="clearTitle('${matched.id}')" class="px-4 py-2 rounded-xl bg-rose-600/80 text-white font-bold">Kaldır</button>
                   </div>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                  <button onclick="giveTitleWithDuration('${matched.id}', roleDraftTitle, isNaN(roleDraftDur)?0:roleDraftDur)" class="px-4 py-2 rounded-xl orange-btn text-white font-bold">Profil Yazısı Ver</button>
-                  <button onclick="clearTitle('${matched.id}')" class="px-4 py-2 rounded-xl bg-rose-600/80 text-white font-bold">Yazıyı Kaldır</button>
+                <div class="border-t border-white/10 pt-3 space-y-2">
+                  <div class="font-bold text-orange-300">Site İçi Yetkiler (Ana Sitede Aktif Olur):</div>
+                  <div class="grid sm:grid-cols-2 gap-2">
+                    ${SITE_INAPP_PERMS.map(([pk, plbl]) => {
+                      const on = !!sitePermObj[pk];
+                      return `<button onclick="toggleUserSitePerm('${matched.id}', '${pk}')" class="text-left px-3 py-2 rounded-xl border font-bold ${on ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-[#08080b] border-white/10 text-slate-400'}">${on ? '✓' : '✕'} ${escapeHtml(plbl)}</button>`;
+                    }).join('')}
+                  </div>
                 </div>
-                <div class="text-slate-400">Mevcut Profil Yazısı: <strong class="text-white">${escapeHtml(matched.activeTitle || matched.weeklyTitle || 'Yok')}</strong></div>
+                <div class="border-t border-white/10 pt-3 space-y-2">
+                  <div class="font-bold text-sky-300">🔗 Admin Paneli Hesabına Entegre Et (İsteğe Bağlı):</div>
+                  <div class="flex flex-wrap gap-2 items-center">
+                    <select id="linkAdminSel" class="flex-1 bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2">
+                      <option value="">-- Entegre Edilecek Panel Admini Seç --</option>
+                      ${admins.map(a => `<option value="${a.id}" ${(a.linkedSiteUserIds||[]).includes(matched.id)?'selected':''}>${escapeHtml(a.user)} (${escapeHtml(a.displayName)})</option>`).join('')}
+                    </select>
+                    <button onclick="linkSiteUserToAdmin('${matched.id}', document.getElementById('linkAdminSel').value)" class="px-4 py-2 rounded-xl bg-sky-600 text-white font-bold">Hesabı Entegre Et</button>
+                  </div>
+                </div>
               </div>
             ` : `<p class="text-xs text-slate-400">${uidSearch.roles ? 'Bu UID bulunamadı.' : 'İşlem yapmak için 10 haneli UID No girin.'}</p>`}
           </div>
         `;
-      } else if (adminTab === 'views') {
+      } else if (adminTab === 'transactions' && hasPerm('canViewTransactions')) {
+        const txs = state.transactions || [];
+        const tq = (uidSearch.transactions || '').trim().toLowerCase();
+        const filteredTx = txs.filter(tx => {
+          if (!tq) return true;
+          const u = getUserObj(tx.userId);
+          const tu = tx.targetUserId ? getUserObj(tx.targetUserId) : null;
+          const hay = [
+            u ? String(u.uid || '') : '',
+            u ? String(u.username || '') : '',
+            u ? String(u.displayName || '') : '',
+            tu ? String(tu.uid || '') : '',
+            tu ? String(tu.username || '') : '',
+            String(tx.itemName || ''),
+            String(tx.detail || ''),
+            String(tx.type || '')
+          ].join(' ').toLowerCase();
+          return hay.includes(tq);
+        });
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <h3 class="font-bold text-sm text-orange-300">🪙 Coin & Hediye Satın Alma Kayıtları (${filteredTx.length})</h3>
+                <p class="text-[11px] text-slate-400">Hangi kullanıcının ne zaman hangi hediyeyi veya coini aldığını tarih, saat ve detaylarıyla gösterir.</p>
+              </div>
+              <div class="flex gap-2">
+                <input id="uidTxIn" value="${escapeHtml(uidSearch.transactions || '')}" placeholder="UID, @kullanıcı veya hediye ara..." class="bg-[#121217] border border-[#272732] rounded-xl px-3 py-1.5 text-xs font-mono"/>
+                <button onclick="uidSearch.transactions=document.getElementById('uidTxIn').value; render();" class="px-3.5 py-1.5 rounded-xl orange-btn text-xs font-bold text-white">Ara</button>
+                ${tq ? `<button onclick="uidSearch.transactions=''; render();" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs">Tümü</button>` : ''}
+              </div>
+            </div>
+            <div class="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+              ${filteredTx.length ? filteredTx.map(tx => `
+                <div class="bg-[#121217] p-3 rounded-xl border border-[#272732] text-xs flex flex-wrap justify-between items-center gap-2">
+                  <div class="space-y-0.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-base">${escapeHtml(tx.itemIcon || '🪙')}</span>
+                      <strong class="text-white">${escapeHtml(tx.itemName || 'İşlem')}</strong>
+                      <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">${Number(tx.coinsAmount || 0)} 🪙</span>
+                    </div>
+                    <div class="text-slate-300">Kullanıcı: <strong>${escapeHtml(getUserName(tx.userId))}</strong>${tx.targetUserId ? ` → Alıcı: <strong>${escapeHtml(getUserName(tx.targetUserId))}</strong>` : ''} • ${escapeHtml(tx.detail || '')}</div>
+                  </div>
+                  <span class="text-[11px] text-slate-400 font-mono shrink-0">${escapeHtml(tx.time || '')}</span>
+                </div>
+              `).join('') : '<p class="text-xs text-slate-400 py-6 text-center">Henüz kayıtlı coin veya hediye işlemi yok.</p>'}
+            </div>
+          </div>
+        `;
+      } else if (adminTab === 'views' && hasPerm('canViewViews')) {
         const matched = findByUid(uidSearch.views);
         const allViews = matched ? (state.profileViews || []).filter(v => v.targetId === matched.id) : [];
         const countsByViewer = {};
@@ -903,7 +1169,7 @@
             ` : `<p class="text-xs text-slate-400">${uidSearch.views ? 'Bu UID bulunamadı.' : 'Kimin kaç kere hangi tarih ve saatte baktığını görmek için UID girin.'}</p>`}
           </div>
         `;
-      } else if (adminTab === 'multi') {
+      } else if (adminTab === 'multi' && hasPerm('canViewMulti')) {
         const matched = findByUid(uidSearch.multi);
         const getDevs = u => new Set([...(u.deviceHistory || []), ...(u.deviceId ? [u.deviceId] : [])].filter(Boolean));
         const getIps = u => new Set([...(u.ipHistory || []), ...(u.lastIp ? [u.lastIp] : []), ...(u.ip ? [u.ip] : [])].filter(Boolean));
@@ -973,6 +1239,43 @@
             </div>
           </div>
         `;
+      } else if (adminTab === 'auditlogs' && hasPerm('canViewAuditLogs')) {
+        const logs = state.adminLogs || [];
+        const q = (auditAdminFilter || '').trim().toLowerCase();
+        const filteredLogs = logs.filter(l => !q || (l.adminUser || '').toLowerCase().includes(q) || (l.adminName || '').toLowerCase().includes(q) || (l.action || '').toLowerCase().includes(q) || (l.detail || '').toLowerCase().includes(q));
+        const uniqueAdmins = [...new Set(logs.map(l => l.adminUser).filter(Boolean))];
+        body.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <h3 class="font-bold text-sm text-orange-300">📜 Admin İşlem Kayıtları (${filteredLogs.length})</h3>
+                <p class="text-[11px] text-slate-400">Hangi adminin ne zaman hangi işlemi yaptığını yalnızca Team Leader (ayaz@kilab.tl) ve özel yetki verdiği adminler görebilir.</p>
+              </div>
+              <div class="flex gap-2">
+                <select onchange="auditAdminFilter=this.value; render();" class="bg-[#121217] border border-[#272732] rounded-xl px-3 py-1.5 text-xs">
+                  <option value="">Tüm Adminler</option>
+                  ${uniqueAdmins.map(au => `<option value="${escapeHtml(au)}" ${auditAdminFilter===au?'selected':''}>${escapeHtml(au)}</option>`).join('')}
+                </select>
+                <input id="auditFilterIn" value="${escapeHtml(auditAdminFilter)}" placeholder="Admin veya işlem ara..." class="bg-[#121217] border border-[#272732] rounded-xl px-3 py-1.5 text-xs"/>
+                <button onclick="auditAdminFilter=document.getElementById('auditFilterIn').value; render();" class="px-3.5 py-1.5 rounded-xl orange-btn text-xs font-bold text-white">Filtrele</button>
+              </div>
+            </div>
+            <div class="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+              ${filteredLogs.length ? filteredLogs.map(l => `
+                <div class="bg-[#121217] p-3 rounded-xl border border-[#272732] text-xs flex flex-wrap justify-between items-start gap-2">
+                  <div class="space-y-0.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-bold">${escapeHtml(l.adminUser)}</span>
+                      <span class="font-bold text-white">${escapeHtml(l.action)}</span>
+                    </div>
+                    <div class="text-slate-300">${escapeHtml(l.detail)}</div>
+                  </div>
+                  <span class="text-[11px] text-slate-400 font-mono shrink-0">${escapeHtml(l.time || '')}</span>
+                </div>
+              `).join('') : '<p class="text-xs text-slate-400 py-6 text-center">Henüz kayıtlı admin işlemi yok.</p>'}
+            </div>
+          </div>
+        `;
       } else if (adminTab === 'admins' && hasPerm('canManageAdmins')) {
         body.innerHTML = `
           <div class="grid md:grid-cols-2 gap-6">
@@ -992,11 +1295,29 @@
               </select>
               <div id="siteUserPickBox" class="hidden"><select id="siteUserSel" class="w-full bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs">${users.map(u => `<option value="${u.id}">UID: ${escapeHtml(u.uid)} • @${escapeHtml(u.username)} (${escapeHtml(u.displayName)})</option>`).join('')}</select></div>
               <div class="grid grid-cols-2 gap-2"><input id="nu" placeholder="Admin Kullanıcı Adı" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs"/><input id="nn" placeholder="Ad Soyad" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs"/><input id="npw" type="password" placeholder="Şifre" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs"/><input id="npn" placeholder="PIN (4 hane)" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs"/></div>
-              <label class="flex items-center gap-2 text-xs font-bold text-orange-300"><input id="admUnlimitedChk" type="checkbox" class="accent-orange-500"/><span>Sınırsız Yetki Ver</span></label>
-              <div class="grid grid-cols-2 gap-1.5 text-[11px]">${ALL_PERMS.map(([k, lbl]) => `<label class="flex items-center gap-1.5"><input type="checkbox" class="new-perm accent-orange-500" value="${k}" ${k !== 'canManageAdmins' ? 'checked' : ''}/><span>${lbl}</span></label>`).join('')}</div>
+              <label class="flex items-center gap-2 text-xs font-bold text-orange-300"><input id="admUnlimitedChk" type="checkbox" class="accent-orange-500" onchange="document.querySelectorAll('.new-perm').forEach(c=>c.checked=this.checked)"/><span>Tüm Panel Yetkilerini Seç / Temizle</span></label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">${ALL_PERMS.map(([k, lbl]) => `<label class="flex items-center gap-1.5"><input type="checkbox" class="new-perm accent-orange-500" value="${k}"/><span>${lbl}</span></label>`).join('')}</div>
               <button onclick="createSubAdmin()" class="w-full py-2.5 rounded-xl orange-btn text-xs font-bold text-white">+ Admin Ekle</button>
             </div>
-            <div class="md:col-span-2 space-y-2">${admins.map(a => `<div class="bg-[#121217] p-3 rounded-xl text-xs flex justify-between items-center"><div><strong class="text-orange-300">${escapeHtml(a.user)}</strong> (${escapeHtml(a.displayName)}) • ${a.isTeamLeader ? 'Team Leader' : (a.unlimited ? 'Sınırsız' : 'Seçili Yetkiler')}</div>${!a.isTeamLeader ? `<button onclick="deleteSubAdmin('${a.id}')" class="text-rose-400 font-bold">Sil</button>` : ''}</div>`).join('')}</div>
+            <div class="md:col-span-2 space-y-2.5">
+              <div class="text-xs font-bold text-slate-300">Kayıtlı Adminler (${admins.length}) — Her admin kendi kullanıcı adı, şifre ve PIN'i ile giriş yapar:</div>
+              ${admins.map(a => `
+                <div class="bg-[#121217] p-3.5 rounded-xl border border-white/10 text-xs space-y-2">
+                  <div class="flex justify-between items-center gap-2">
+                    <div><strong class="text-orange-300">${escapeHtml(a.user)}</strong> (${escapeHtml(a.displayName)}) • <span class="text-slate-400">${a.isTeamLeader ? '👑 Team Leader (Tam Yetki)' : (a.unlimited ? 'Genel Sınırsız' : 'Özel Yetkili Admin')}</span></div>
+                    ${!a.isTeamLeader ? `<button onclick="deleteSubAdmin('${a.id}')" class="px-2.5 py-1 rounded bg-rose-600/20 text-rose-400 font-bold">Sil</button>` : ''}
+                  </div>
+                  ${!a.isTeamLeader ? `
+                    <div class="flex flex-wrap gap-1.5 pt-1 border-t border-white/5">
+                      ${ALL_PERMS.map(([k, lbl]) => {
+                        const on = !!(a.perms && a.perms[k]);
+                        return `<button onclick="toggleSubAdminPerm('${a.id}', '${k}')" class="px-2 py-1 rounded-lg text-[10px] font-bold border ${on ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-white/5 border-white/10 text-slate-400'}">${on ? '✓' : '✕'} ${escapeHtml(lbl)}</button>`;
+                      }).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
           </div>
         `;
       }
@@ -1032,7 +1353,7 @@
             <button onclick="adminUpdateUserNames('${tu.id}')" class="px-4 py-2 rounded-lg orange-btn text-white font-bold">Bilgileri Kaydet</button>
           </div>
           <div class="grid sm:grid-cols-3 gap-2 items-end pt-2 border-t border-white/10">
-            <div class="sm:col-span-2"><label class="text-[11px] text-slate-400">Kullanıcıya Yeni Şifre Ata (Giriş Sorunu Kurtarma)</label><input id="admEditPass" type="text" placeholder="Yeni şifre yazın..." class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
+            <div class="sm:col-span-2"><label class="text-[11px] text-slate-400">Kullanıcıya Yeni Şifre Ata (KVKK Durumu: ${tu.hasPassword ? '<span class="text-emerald-400 font-mono">•••••••• (Bulutta Kayıtlı)</span>' : '<span class="text-amber-300">Kayıtlı Şifre Yok</span>'})</label><input id="admEditPass" type="text" placeholder="Yeni şifre yazın..." class="w-full bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1.5 mt-0.5"/></div>
             <button onclick="adminSetUserAuth('${tu.id}')" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold">E-posta & Şifreyi Kaydet</button>
           </div>
           <div class="grid sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
@@ -1083,6 +1404,42 @@
         else showToast(d.error || 'Gönderilemedi');
       } catch (e) { showToast('Sunucu hatası'); }
     }
+    function giveSiteRank(uid, tid) {
+      const u = state.users.find(x => x.id === uid), t = SITE_RANKS_CATALOG.find(x => x.id === tid);
+      if (!u || !t) return;
+      u.activeTitle = t.title;
+      u.titleExpiresAt = null;
+      logAdminAction('Site İçi Rütbe Verildi', `${u.displayName} (UID: ${u.uid}) -> ${t.title}`);
+      saveState(); render(); showToast(`${t.title} site içi rütbesi verildi!`);
+    }
+    function toggleUserSitePerm(uid, permKey) {
+      const u = state.users.find(x => x.id === uid);
+      if (!u) return;
+      u.sitePerms = u.sitePerms || {};
+      u.sitePerms[permKey] = !u.sitePerms[permKey];
+      logAdminAction('Site İçi Yetki Güncellendi', `${u.displayName} (UID: ${u.uid}) -> ${permKey}: ${u.sitePerms[permKey] ? 'AÇIK' : 'KAPALI'}`);
+      saveState(); render(); showToast('Site içi yetki güncellendi!');
+    }
+    async function linkSiteUserToAdmin(siteUserId, adminId) {
+      if (!adminId) { showToast('Lütfen bir panel admini seçin.'); return; }
+      const adm = admins.find(a => a.id === adminId);
+      if (!adm) return;
+      const list = Array.from(new Set([...(adm.linkedSiteUserIds || []), siteUserId]));
+      try {
+        const res = await fetch('/api/admin/update-linked-users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
+          body: JSON.stringify({ id: adminId, linkedSiteUserIds: list })
+        });
+        const d = await res.json();
+        if (res.ok && d.ok) {
+          admins = d.admins || admins;
+          const u = getUserObj(siteUserId);
+          logAdminAction('Site Hesabı Admin Paneline Entegre Edildi', `${adm.user} <-> ${u ? u.username : siteUserId}`);
+          saveState(); render(); showToast('Site hesabı admin paneli hesabına entegre edildi!');
+        } else showToast((d && d.error) || 'Entegre edilemedi.');
+      } catch (e) { showToast('Sunucu hatası!'); }
+    }
     function giveTitleWithDuration(uid, tid, days) {
       const u = state.users.find(x => x.id === uid), t = TITLES_CATALOG.find(x => x.id === tid);
       if (!u || !t) return;
@@ -1098,13 +1455,14 @@
       u.banReason = days > 0 ? `${days} gün süreyle hesap banlandı.` : 'Hesap süresiz olarak banlandı.';
       saveState(); render(); showToast(u.banReason);
     }
-    function unbanUser(uid) { const u = state.users.find(x => x.id === uid); if (u) { u.banned = false; u.banExpiresAt = null; u.banReason = ''; saveState(); render(); showToast('Ban kaldırıldı.'); } }
+    function unbanUser(uid) { const u = state.users.find(x => x.id === uid); if (u) { u.banned = false; u.banExpiresAt = null; u.banReason = ''; logAdminAction('Ban Kaldırıldı', `${u.displayName} (UID: ${u.uid})`); saveState(); render(); showToast('Ban kaldırıldı.'); } }
     function deleteUserAccount(uid) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
       state.users = state.users.filter(x => x.id !== uid);
       (state.liveRooms || []).forEach(r => { if (r.mic1UserId === uid) r.mic1UserId = null; if (r.mic2UserId === uid) r.mic2UserId = null; r.micQueue = (r.micQueue || []).filter(x => x !== uid); });
       (state.voiceRooms || []).forEach(v => { v.seats = (v.seats || []).map(s => s === uid ? null : s); });
       if (state.currentUserId === uid) state.currentUserId = null;
+      logAdminAction('Hesap Silindi', `${u.displayName} (UID: ${u.uid})`);
       saveState(); uidSearch.ban = ''; render(); showToast(`${u.displayName} (UID: ${u.uid}) hesabı kalıcı olarak silindi.`);
     }
     function banDeviceAndIP(ip, devId) {
@@ -1113,13 +1471,14 @@
       if (devId && !state.bannedDevices.includes(devId)) state.bannedDevices.push(devId);
       saveState(); render(); showToast('IP ve Cihaz süresiz olarak banlandı!');
     }
-    function setVer(uid, v) { const u = state.users.find(x => x.id === uid); if (u) { u.verified = v; saveState(); render(); showToast('Tik verildi!'); } }
+    function setVer(uid, v) { const u = state.users.find(x => x.id === uid); if (u) { u.verified = v; logAdminAction('Tik İşlemi', `${u.displayName} (UID: ${u.uid}) -> ${v}`); saveState(); render(); showToast('Tik verildi!'); } }
     function giveFrame(uid, fid) {
       const u = state.users.find(x => x.id === uid), fr = FRAMES_CATALOG.find(x => x.id === fid);
       if (!u || !fr) return;
       u.earnedFrames = u.earnedFrames || [];
       if (!u.earnedFrames.includes(fid)) u.earnedFrames.push(fid);
       u.activeFrame = fid;
+      logAdminAction('Çerçeve Verildi', `${u.displayName} (UID: ${u.uid}) -> ${fr.name}`);
       saveState(); render(); showToast(`${fr.name} verildi!`);
     }
     function giveTitle(uid, tid) {
@@ -1149,7 +1508,7 @@
       r.thread = r.thread || [{ sender: 'user', text: r.detail || r.reason || '', time: r.createdAt || nowStr }];
       r.thread.push({ sender: 'admin', text: txt, time: nowStr });
       r.adminReply = txt;
-      r.status = 'Yanıtlandı';
+      r.status = 'Yanıtlandı'; logAdminAction('Şikayet Yanıtlandı', `[${r.targetType}] ${r.reason} -> ${txt.slice(0,50)}`);
       r.repliedAt = nowStr;
       state.notifications = state.notifications || [];
       if (r.reporterId && r.reporterId !== 'misafir') {
@@ -1188,9 +1547,10 @@
       }
       r.status = 'Çözüldü';
       r.resolvedAt = nowStr;
+      logAdminAction('Şikayet Kapatıldı', `[${r.targetType}] ${r.reason}`);
       saveState(); render(); showToast('Şikayet çözüldü olarak kapatıldı ve arşive taşındı!');
     }
-    function giveVip(uid, days, plan = null) { const u = state.users.find(x => x.id === uid); if (u) { u.vipExpiresAt = Date.now() + days * 86400000; u.vipPlan = plan || (days >= 365 ? 'yearly' : 'monthly'); saveState(); render(); showToast(plan==='unlimited' ? '♾️ Sınırsız VIP tanımlandı!' : 'VIP tanımlandı!'); } }
+    function giveVip(uid, days, plan = null) { const u = state.users.find(x => x.id === uid); if (u) { u.vipExpiresAt = Date.now() + days * 86400000; u.vipPlan = plan || (days >= 365 ? 'yearly' : 'monthly'); logAdminAction('VIP Verildi', `${u.displayName} (UID: ${u.uid}) -> ${u.vipPlan}`); saveState(); render(); showToast(plan==='unlimited' ? '♾️ Sınırsız VIP tanımlandı!' : 'VIP tanımlandı!'); } }
     function revokeVip(id) { const u=(state.users||[]).find(x=>x.id===id); if(u){ u.vipExpiresAt=0; u.vipPlan='none'; saveState(); showToast('VIP kaldırıldı.'); render(); } }
     function grantAllFrames(id) {
       const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
@@ -1203,7 +1563,7 @@
     }
     function toggleUnlimitedArtistDuets(id) {
       const u=(state.users||[]).find(x=>x.id===id); if(!u) return;
-      u.unlimitedArtistDuets = !u.unlimitedArtistDuets;
+      u.unlimitedArtistDuets = !u.unlimitedArtistDuets; logAdminAction('Resmi Sanatçı Süresiz Düet', `${u.displayName} (UID: ${u.uid}) -> ${u.unlimitedArtistDuets ? 'AÇIK' : 'KAPALI'}`);
       if (u.unlimitedArtistDuets && u.verified !== 'blue') u.verified = 'blue';
       saveState();
       showToast(u.unlimitedArtistDuets ? '♾️ Resmi Sanatçı (Mavi Tik) süresiz düet yetkisi açıldı!' : 'Resmi Sanatçı süresiz düet yetkisi kapatıldı.');
@@ -1267,14 +1627,48 @@
       saveState(); showToast('Altyapı güncellendi!'); render();
     }
     function adminDeleteSong(sid) {
-      state.songs = (state.songs||[]).filter(x=>x.id!==sid);
-      saveState(); showToast('Altyapı silindi.'); render();
+      const sg = (state.songs || []).find(x => x.id === sid);
+      state.songs = (state.songs || []).filter(x => x.id !== sid);
+      state.deletedSongIds = Array.from(new Set([...(state.deletedSongIds || []), sid]));
+      logAdminAction('Altyapı Silindi', sg ? `${sg.title} - ${sg.artist}` : sid);
+      const base = getApiBase();
+      if (base) {
+        fetch(base + '/api/admin/delete-song', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ songId: sid })
+        }).catch(() => {});
+      }
+      saveState(); showToast('Altyapı kalıcı olarak silindi.'); render();
     }
-    function giveCoins(uid, amt) { const u = state.users.find(x => x.id === uid); if (u) { u.coins += amt; saveState(); render(); showToast(`${amt} Coin eklendi!`); } }
+    function giveCoins(uid, amt) {
+      const u = state.users.find(x => x.id === uid);
+      if (u) {
+        u.coins += amt;
+        state.transactions = state.transactions || [];
+        state.transactions.unshift({
+          id: 'tx_adm_' + Date.now(), type: 'coin_admin', userId: u.id, targetUserId: null,
+          itemName: `${amt} Coin (Admin Tanımlama)`, itemIcon: '🪙', qty: 1, coinsAmount: amt,
+          detail: `Admin (${currentAdmin ? currentAdmin.user : 'Panel'}) tarafından tanımlandı`,
+          time: new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }), createdAt: Date.now()
+        });
+        logAdminAction('Coin Eklendi', `${u.displayName} (UID: ${u.uid}) +${amt} Coin`);
+        saveState(); render(); showToast(`${amt} Coin eklendi!`);
+      }
+    }
     function giveGiftToInventory(uid, gid, qty) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
+      const g = GIFT_CATALOG.find(x => x.id === gid);
       u.giftInventory = u.giftInventory || {};
       u.giftInventory[gid] = (u.giftInventory[gid] || 0) + qty;
+      state.transactions = state.transactions || [];
+      state.transactions.unshift({
+        id: 'tx_gadm_' + Date.now(), type: 'gift_admin', userId: u.id, targetUserId: null,
+        itemName: `${g ? g.name : gid} x${qty} (Admin Tanımlama)`, itemIcon: g ? g.icon : '🎁', qty, coinsAmount: 0,
+        detail: `Admin (${currentAdmin ? currentAdmin.user : 'Panel'}) tarafından çantaya eklendi`,
+        time: new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }), createdAt: Date.now()
+      });
+      logAdminAction('Hediye Tanımlandı', `${u.displayName} (UID: ${u.uid}) -> ${g ? g.name : gid} x${qty}`);
       saveState(); render(); showToast(`${qty} adet hediye kullanıcının çantasına eklendi!`);
     }
     function toggleFeatured(key, pid) { state[key] = state[key] || []; if (state[key].includes(pid)) state[key] = state[key].filter(x => x !== pid); else state[key].push(pid); saveState(); render(); }
@@ -1288,23 +1682,77 @@
       } catch (e) { showToast('Sunucu hatası!'); }
     }
     async function createSubAdmin() {
+      const admType = document.getElementById('admTypeSel') ? document.getElementById('admTypeSel').value : 'standalone';
+      const siteUid = document.getElementById('siteUserSel') ? document.getElementById('siteUserSel').value : '';
       const user = document.getElementById('nu').value.trim().toLowerCase();
-      const displayName = document.getElementById('nn').value.trim() || user, pass = document.getElementById('npw').value, pin = document.getElementById('npn').value.trim();
+      const displayName = document.getElementById('nn').value.trim() || user;
+      const pass = document.getElementById('npw').value.trim();
+      const pin = document.getElementById('npn').value.trim();
       const unlimited = document.getElementById('admUnlimitedChk').checked;
-      if (!user || !pass || !pin) { showToast('Kullanıcı adı, şifre ve PIN zorunlu!'); return; }
-      const perms = {}; if (unlimited) ALL_PERMS.forEach(([k]) => perms[k] = true); else document.querySelectorAll('.new-perm:checked').forEach(c => perms[c.value] = true);
+      if (!user || !pass || !pin) { showToast('Admin kullanıcı adı, şifre ve PIN zorunlu!'); return; }
+      const perms = {};
+      document.querySelectorAll('.new-perm:checked').forEach(c => perms[c.value] = true);
+
       try {
-        const res = await fetch('/api/admin/create', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken }, body: JSON.stringify({ user, displayName, pass, pin, unlimited, perms }) });
+        const res = await fetch('/api/admin/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
+          body: JSON.stringify({ user, displayName, pass, pin, unlimited, perms })
+        });
         const data = await res.json();
-        if (res.ok && data.ok) { admins = data.admins || admins; showToast(`${user} admin eklendi!`); render(); }
-        else showToast((data && data.error) || 'Admin eklenemedi!');
+        if (res.ok && data.ok) {
+          admins = data.admins || admins;
+          if ((admType === 'site_member' || admType === 'official_app') && siteUid) {
+            const su = (state.users || []).find(x => x.id === siteUid);
+            if (su && admType === 'official_app') {
+              su.isOfficialAdminAccount = true;
+              su.verified = 'black';
+              su.earnedFrames = [...new Set([...(su.earnedFrames || []), 'official-admin'])];
+              su.activeFrame = 'official-admin';
+            }
+          }
+          logAdminAction('Admin Eklendi', `${user} (${displayName}) admin olarak oluşturuldu`);
+          saveState();
+          showToast(`${user} admin hesabı oluşturuldu! Artık kendi bilgileriyle giriş yapabilir.`);
+          render();
+        } else {
+          showToast((data && data.error) || 'Admin eklenemedi!');
+        }
+      } catch (e) { showToast('Sunucu hatası! Admin sunucusuna ulaşılamadı.'); }
+    }
+    async function toggleSubAdminPerm(adminId, permKey) {
+      const adm = admins.find(a => a.id === adminId);
+      if (!adm || adm.isTeamLeader) return;
+      const nextPerms = { ...(adm.perms || {}) };
+      nextPerms[permKey] = !nextPerms[permKey];
+      try {
+        const res = await fetch('/api/admin/update-perms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },
+          body: JSON.stringify({ id: adminId, perms: nextPerms })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          admins = data.admins || admins;
+          logAdminAction('Admin Yetki Güncellendi', `${adm.user} -> ${permKey}: ${nextPerms[permKey] ? 'AÇIK' : 'KAPALI'}`);
+          saveState();
+          showToast('Yetki güncellendi!');
+          render();
+        } else showToast((data && data.error) || 'Yetki güncellenemedi!');
       } catch (e) { showToast('Sunucu hatası!'); }
     }
     async function deleteSubAdmin(id) {
+      const adm = admins.find(a => a.id === id);
       try {
         const res = await fetch('/api/admin/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken }, body: JSON.stringify({ id }) });
         const data = await res.json();
-        if (res.ok && data.ok) { admins = data.admins || admins; render(); showToast('Admin silindi.'); }
+        if (res.ok && data.ok) {
+          admins = data.admins || admins;
+          logAdminAction('Admin Silindi', adm ? adm.user : id);
+          saveState();
+          render();
+          showToast('Admin silindi.');
+        } else showToast((data && data.error) || 'Silinemedi!');
       } catch (e) {}
     }
     render();
