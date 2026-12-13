@@ -39,13 +39,16 @@
       { id: 'g15', name: 'Şampiyonluk Kupası', icon: '🏆', cost: 2000 },
       { id: 'g16', name: 'Uzay Gemisi', icon: '🛸', cost: 4000 },
       { id: 'g17', name: 'Volkanik Sahne', icon: '🌋', cost: 7500 },
-      { id: 'kilab_badge', name: 'KILAB Resmi Arma (Sadece Panelden)', icon: '🛡️', cost: 0, adminOnly: true },
-      { id: 'kilab_star', name: 'KILAB Süper Yıldız (Sadece Panelden)', icon: '🔥', cost: 0, adminOnly: true },
-      { id: 'kilab_seal', name: 'KILAB Resmi Hesap Çok Beğendi (Sadece Panelden)', icon: '💠', cost: 0, adminOnly: true },
-      { id: 'kilab_live_crown', name: 'Canlı Yayın Admini Tacı (Sadece Panelden)', icon: '🔴', cost: 0, adminOnly: true },
-      { id: 'kilab_voice_medal', name: 'Sesli Oda Admini Madalyası (Sadece Panelden)', icon: '🎙️', cost: 0, adminOnly: true },
-      { id: 'kilab_inspector_seal', name: 'Müfettiş Admin Mührü (Sadece Panelden)', icon: '🕵️', cost: 0, adminOnly: true },
-      { id: 'kilab_assistant_flame', name: 'Admin Yardımcısı Alevi (Sadece Panelden)', icon: '⚡', cost: 0, adminOnly: true }
+      { id: 'g18', name: 'İmparator Tacı', icon: '👑', cost: 10000 },
+      { id: 'g19', name: 'Efsanevi Elmas Taht', icon: '💎', cost: 15000 },
+      { id: 'g20', name: 'Galaksi İmparatorluğu', icon: '🌟', cost: 20000 },
+      { id: 'kilab_badge', name: 'KILAB Resmi Arma', icon: '🛡️', cost: 0, adminOnly: true },
+      { id: 'kilab_star', name: 'KILAB Süper Yıldız', icon: '🔥', cost: 0, adminOnly: true },
+      { id: 'kilab_seal', name: 'KILAB Resmi Hesap Çok Beğendi', icon: '💠', cost: 0, adminOnly: true },
+      { id: 'kilab_live_crown', name: 'Canlı Yayın Admini Tacı', icon: '🔴', cost: 0, adminOnly: true },
+      { id: 'kilab_voice_medal', name: 'Sesli Oda Admini Madalyası', icon: '🎙️', cost: 0, adminOnly: true },
+      { id: 'kilab_inspector_seal', name: 'Müfettiş Admin Mührü', icon: '🕵️', cost: 0, adminOnly: true },
+      { id: 'kilab_assistant_flame', name: 'Admin Yardımcısı Alevi', icon: '⚡', cost: 0, adminOnly: true }
     ];
 
     const FRAMES_CATALOG = [
@@ -989,7 +992,7 @@
                 <div><strong>${escapeHtml(matched.displayName)}</strong> (@${escapeHtml(matched.username)}) • UID: ${escapeHtml(matched.uid)}</div>
                 <div class="flex flex-wrap gap-2 items-center">
                   <select id="giftTypeSel" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2">
-                    ${GIFT_CATALOG.map(g => `<option value="${g.id}">${g.icon} ${escapeHtml(g.name)} (${g.cost} Coin)</option>`).join('')}
+                    ${GIFT_CATALOG.map(g => `<option value="${g.id}">${g.icon} ${escapeHtml(g.name)}${g.adminOnly ? '' : ` (${g.cost} Coin)`}</option>`).join('')}
                   </select>
                   <input id="giftQtyIn" type="number" min="1" value="5" class="w-20 bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2"/>
                   <button onclick="giveGiftToInventory('${matched.id}', document.getElementById('giftTypeSel').value, Number(document.getElementById('giftQtyIn').value||1))" class="px-4 py-2 rounded-xl orange-btn text-white font-bold">Çantasına Ekle</button>
@@ -1008,7 +1011,50 @@
           ['featuredTopDuetsIds', '👥 En Çok Düet', 'bg-indigo-500 text-white font-bold'],
           ['featuredTopGroupsIds', '👨‍👩‍👧‍👦 En İyi Grup', 'bg-emerald-500 text-black font-bold']
         ];
-        body.innerHTML = `<div class="space-y-2.5"><h3 class="font-bold text-sm">Keşfet: Trendler & 5 Öne Çıkan Sıralama Kategorisi</h3>${perfs.map(p => `<div class="bg-[#121217] p-3 rounded-xl text-xs flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2"><div><span class="font-bold">${escapeHtml(p.caption || 'Performans')}</span> <span class="text-slate-400">(${p.listens||0} dinlenme • ${(p.likes||[]).length} beğeni • ${escapeHtml(p.mode||'solo')})</span></div><div class="flex flex-wrap gap-1.5">${expCats.map(([ck, clbl, ccls]) => `<button onclick="toggleFeatured('${ck}','${p.id}')" class="px-2.5 py-1 rounded ${(state[ck] || []).includes(p.id) ? ccls : 'bg-white/10'}">${clbl}</button>`).join('')}</div></div>`).join('') || '<p class="text-xs text-slate-400">Henüz performans kaydı yok.</p>'}</div>`;
+        const findU = (uid) => (state.users || []).find(x => x.id === uid) || { displayName: 'Kullanıcı', username: 'bilinmiyor', uid: '-' };
+        const findS = (sid) => (state.songs || []).find(x => x.id === sid) || { title: 'Şarkı', artist: '' };
+        body.innerHTML = `<div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-sm">Keşfet: Trendler & 5 Öne Çıkan Sıralama Kategorisi</h3>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-slate-400">Seçim Süresi:</span>
+              <select id="exploreDurSel" class="bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1 text-xs">
+                <option value="7">7 Gün</option>
+                <option value="5">5 Gün</option>
+                <option value="30">1 Ay (30 Gün)</option>
+                <option value="0">Süresiz</option>
+              </select>
+            </div>
+          </div>
+          ${perfs.map(p => {
+            const ow = findU(p.ownerId), sg = findS(p.songId);
+            const dt = p.createdAtMs ? new Date(p.createdAtMs).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) : (p.createdAt || '-');
+            const partList = (p.partners || []).map(pid => findU(pid));
+            const partnerInfo = p.mode === 'duet' && partList.length
+              ? `🤝 Düet Partneri: <strong>${escapeHtml(partList[0].displayName)}</strong> (@${escapeHtml(partList[0].username)} • UID: ${escapeHtml(partList[0].uid)})`
+              : (p.mode === 'group' && partList.length
+                ? `👨‍👩‍👧‍👦 Grup Katılımcıları (${partList.length}): ` + partList.map(pu => `${escapeHtml(pu.displayName)} (UID:${escapeHtml(pu.uid)})`).join(', ')
+                : '');
+            return `<div class="bg-[#121217] p-3.5 rounded-xl border border-[#272732] text-xs space-y-2">
+              <div class="flex flex-wrap justify-between gap-2">
+                <div class="space-y-0.5">
+                  <div class="font-bold text-orange-300">🎵 ${escapeHtml(sg.title)} — ${escapeHtml(sg.artist)} <span class="text-slate-400 font-normal">(${escapeHtml(p.mode || 'solo')})</span></div>
+                  <div>👤 Söyleyen: <strong>${escapeHtml(ow.displayName)}</strong> (@${escapeHtml(ow.username)} • UID: <span class="font-mono text-amber-300">${escapeHtml(ow.uid)}</span>)</div>
+                  ${partnerInfo ? `<div class="text-slate-300">${partnerInfo}</div>` : ''}
+                  <div class="text-slate-400">🕒 Tarih: ${escapeHtml(dt)} • 🎧 ${p.listens || 0} dinlenme • ❤️ ${(p.likes || []).length} beğeni</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-1 border-t border-white/10">
+                ${expCats.map(([ck, clbl, ccls]) => {
+                  const active = (state[ck] || []).includes(p.id);
+                  const meta = state.featuredMeta && state.featuredMeta[ck + '_' + p.id];
+                  const expTxt = active && meta && meta.days ? ` (${meta.days}g)` : '';
+                  return `<button onclick="toggleFeatured('${ck}','${p.id}')" class="px-2.5 py-1 rounded ${active ? ccls : 'bg-white/10'}">${clbl}${expTxt}</button>`;
+                }).join('')}
+              </div>
+            </div>`;
+          }).join('') || '<p class="text-xs text-slate-400">Henüz performans kaydı yok.</p>'}
+        </div>`;
       } else if (adminTab === 'reports' && hasPerm('canReports')) {
         const allReps = state.reports || [];
         const isClosedRep = r => r.status === 'Çözüldü' || r.status === 'Kapatıldı';
@@ -1720,14 +1766,20 @@
     }
     function toggleFeatured(key, pid) {
       state[key] = state[key] || [];
+      state.featuredMeta = state.featuredMeta || {};
       const wasIn = state[key].includes(pid);
-      if (wasIn) state[key] = state[key].filter(x => x !== pid);
-      else {
+      if (wasIn) {
+        state[key] = state[key].filter(x => x !== pid);
+        delete state.featuredMeta[key + '_' + pid];
+      } else {
+        const durEl = document.getElementById('exploreDurSel');
+        const days = durEl ? Number(durEl.value || 7) : 7;
         state[key].push(pid);
+        state.featuredMeta[key + '_' + pid] = { days, expiresAt: days > 0 ? Date.now() + days * 86400000 : null };
         const p = (state.performances || []).find(x => x.id === pid);
         if (p && p.ownerId) {
           state.notifications = state.notifications || [];
-          state.notifications.unshift({ id: 'n' + Date.now() + Math.random().toString(36).slice(2,5), toUserId: p.ownerId, text: `Tebrikler! Kaydın Keşfet vitrinine taşındı!`, icon: '🌟', targetTab: 'explore', perfId: pid, read: false, time: 'Az önce', createdAt: Date.now() });
+          state.notifications.unshift({ id: 'n' + Date.now() + Math.random().toString(36).slice(2,5), toUserId: p.ownerId, text: `Tebrikler! Kaydın Keşfet vitrinine taşındı!`, icon: '🌟', targetTab: 'explore', perfId: pid, read: false, time: new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }), createdAt: Date.now() });
         }
       }
       saveState(); render();
