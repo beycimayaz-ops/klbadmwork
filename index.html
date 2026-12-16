@@ -844,14 +844,37 @@
               ${matched ? `
                 <div class="bg-[#121217] p-4 rounded-xl text-xs space-y-2 border border-orange-500/40">
                   <div class="flex justify-between"><span><strong>${escapeHtml(matched.displayName)}</strong> (@${escapeHtml(matched.username)}) • UID: <span class="font-mono text-orange-300">${escapeHtml(matched.uid)}</span></span><span class="${matched.banned?'text-rose-400 font-bold':'text-emerald-400'}">${matched.banned ? (matched.banExpiresAt ? 'Süreli Banlı' : 'Süresiz Banlı') : 'Aktif'}</span></div>
-                  <div class="text-slate-400">E-posta: ${escapeHtml(matched.email)} • Kayıt: ${escapeHtml(matched.joinDate)} • IP: ${escapeHtml(matched.ip)}</div>
+                  <div class="text-slate-400">E-posta: ${escapeHtml(matched.email)} • Kayıt: ${escapeHtml(matched.joinDate)} • IP: <span class="font-mono text-slate-200">${escapeHtml(matched.lastIp || matched.ip || 'Bilinmiyor')}</span> • Cihaz: <span class="font-mono text-slate-300">${escapeHtml(matched.deviceId || '-')}</span></div>
+                  ${(() => {
+                    const pct = Math.min(100, Math.max(0, Number(matched.penaltyPct || 0)));
+                    const barCls = pct >= 100 ? 'bg-rose-600' : (pct >= 75 ? 'bg-orange-500' : (pct >= 50 ? 'bg-amber-500' : 'bg-yellow-400'));
+                    const hist = Array.isArray(matched.penaltyHistory) ? matched.penaltyHistory : [];
+                    return `
+                      <div class="bg-[#09090d] p-3 rounded-xl border border-white/10 space-y-2">
+                        <div class="flex items-center justify-between">
+                          <span class="font-bold text-amber-300">⚖️ Ceza / Ban Kotası: %${pct}</span>
+                          ${pct > 0 ? `<button onclick="resetUserPenaltyQuota('${matched.id}')" class="text-[10px] text-emerald-400 hover:underline font-bold">Kotayı Sıfırla (%0)</button>` : ''}
+                        </div>
+                        <div class="h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                          <div class="h-full ${barCls} transition-all" style="width:${pct}%"></div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
+                          <button onclick="applyPenaltyQuota('${matched.id}', 25, 7)" class="px-2 py-1.5 rounded-lg bg-yellow-500/20 border border-yellow-400/40 text-yellow-200 font-bold text-[11px]">%25 • 1. Ban (7 Gün)</button>
+                          <button onclick="applyPenaltyQuota('${matched.id}', 50, 15)" class="px-2 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold text-[11px]">%50 • 2. Ban (15 Gün)</button>
+                          <button onclick="applyPenaltyQuota('${matched.id}', 75, 30)" class="px-2 py-1.5 rounded-lg bg-orange-500/20 border border-orange-400/40 text-orange-200 font-bold text-[11px]">%75 • 3. Ban (30 Gün)</button>
+                          <button onclick="applyPenaltyQuota('${matched.id}', 100, 0)" class="px-2 py-1.5 rounded-lg bg-rose-600 text-white font-black text-[11px]">%100 • 4. Süresiz</button>
+                        </div>
+                        ${hist.length ? `<div class="pt-1.5 border-t border-white/5 space-y-1 max-h-24 overflow-y-auto">${hist.slice(-5).reverse().map(h => `<div class="text-[10px] text-slate-400">• <strong class="text-slate-200">%${h.pct}</strong> — ${escapeHtml(h.label || '')} (${escapeHtml(h.date || '')})</div>`).join('')}</div>` : '<div class="text-[10px] text-slate-500">Önceki ceza/uyarı kaydı temiz.</div>'}
+                      </div>
+                    `;
+                  })()}
                   <div class="flex flex-wrap gap-1.5 pt-1">
                     <button onclick="banUserDays('${matched.id}', 7)" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300">7 Gün</button>
                     <button onclick="banUserDays('${matched.id}', 15)" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300">15 Gün</button>
                     <button onclick="banUserDays('${matched.id}', 30)" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300">30 Gün</button>
                     <button onclick="banUserDays('${matched.id}', 0)" class="px-2.5 py-1 rounded bg-rose-700 text-white font-bold">Süresiz</button>
                     ${matched.banned ? `<button onclick="unbanUser('${matched.id}')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">Ban Kaldır</button>` : ''}
-                    <button onclick="banDeviceAndIP('${matched.ip}', '${matched.deviceId || ''}')" class="px-2.5 py-1 rounded bg-black border border-rose-500/50 text-rose-300 font-bold">IP + Cihaz Banla (Süresiz)</button>
+                    <button onclick="banUserNetworkAll('${matched.id}')" class="px-2.5 py-1 rounded bg-black border border-rose-500/50 text-rose-300 font-bold">IP + Cihaz Banla (Süresiz)</button>
                     <button onclick="deleteUserAccount('${matched.id}')" class="px-2.5 py-1 rounded bg-rose-900 text-white font-bold">🗑️ Hesabı Kalıcı Sil</button>
                   </div>
                 </div>
@@ -1550,14 +1573,50 @@
       saveState(); render(); showToast(u.banReason);
     }
     function unbanUser(uid) { const u = state.users.find(x => x.id === uid); if (u) { u.banned = false; u.banExpiresAt = null; u.banReason = ''; logAdminAction('Ban Kaldırıldı', `${u.displayName} (UID: ${u.uid})`); saveState(); render(); showToast('Ban kaldırıldı.'); } }
+    function applyPenaltyQuota(uid, pct, days) {
+      const u = state.users.find(x => x.id === uid); if (!u) return;
+      u.penaltyPct = Math.min(100, Math.max(0, Number(pct) || 0));
+      u.penaltyHistory = Array.isArray(u.penaltyHistory) ? u.penaltyHistory : [];
+      const label = days > 0 ? `${days} Gün Ban (%${u.penaltyPct} Kota)` : `Süresiz Ban + IP/Cihaz (%100 Kota)`;
+      u.penaltyHistory.push({ pct: u.penaltyPct, label, date: new Date().toLocaleString('tr-TR') });
+      u.banned = true;
+      u.banExpiresAt = days > 0 ? Date.now() + days * 86400000 : null;
+      u.banReason = label;
+      if (u.penaltyPct >= 100) {
+        banUserNetworkAll(uid, true);
+      }
+      logAdminAction('Ceza Kotası', `${u.displayName} (UID: ${u.uid}) -> ${label}`);
+      saveState(); render(); showToast(`${u.displayName}: ${label} uygulandı!`);
+    }
+    function resetUserPenaltyQuota(uid) {
+      const u = state.users.find(x => x.id === uid); if (!u) return;
+      u.penaltyPct = 0;
+      u.penaltyHistory = [];
+      logAdminAction('Kota Sıfırlandı', `${u.displayName} (UID: ${u.uid})`);
+      saveState(); render(); showToast('Kullanıcı ceza kotası %0 olarak sıfırlandı.');
+    }
     function deleteUserAccount(uid) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
+      state.deletedUserIds = Array.from(new Set([...(state.deletedUserIds || []), uid]));
       state.users = state.users.filter(x => x.id !== uid);
       (state.liveRooms || []).forEach(r => { if (r.mic1UserId === uid) r.mic1UserId = null; if (r.mic2UserId === uid) r.mic2UserId = null; r.micQueue = (r.micQueue || []).filter(x => x !== uid); });
       (state.voiceRooms || []).forEach(v => { v.seats = (v.seats || []).map(s => s === uid ? null : s); });
       if (state.currentUserId === uid) state.currentUserId = null;
       logAdminAction('Hesap Silindi', `${u.displayName} (UID: ${u.uid})`);
-      saveState(); uidSearch.ban = ''; render(); showToast(`${u.displayName} (UID: ${u.uid}) hesabı kalıcı olarak silindi.`);
+      saveState(); uidSearch.ban = ''; render(); showToast(`${u.displayName} (UID: ${u.uid}) hesabı anında kalıcı olarak silindi.`);
+    }
+    function banUserNetworkAll(uid, silent = false) {
+      const u = state.users.find(x => x.id === uid); if (!u) return;
+      state.bannedIPs = state.bannedIPs || []; state.bannedDevices = state.bannedDevices || [];
+      const ips = Array.from(new Set([u.lastIp, u.ip, ...(Array.isArray(u.ipHistory) ? u.ipHistory : [])].filter(Boolean)));
+      const devs = Array.from(new Set([u.deviceId, ...(Array.isArray(u.deviceHistory) ? u.deviceHistory : [])].filter(Boolean)));
+      ips.forEach(ip => { if (!state.bannedIPs.includes(ip)) state.bannedIPs.push(ip); });
+      devs.forEach(d => { if (!state.bannedDevices.includes(d)) state.bannedDevices.push(d); });
+      u.banned = true;
+      u.banExpiresAt = null;
+      u.banReason = 'IP ve Cihaz süresiz olarak banlandı.';
+      logAdminAction('IP + Cihaz Ban', `${u.displayName} (IP: ${ips.join(', ') || '-'})`);
+      if (!silent) { saveState(); render(); showToast(`IP (${ips.length}) ve Cihaz (${devs.length}) süresiz olarak banlandı!`); }
     }
     function banDeviceAndIP(ip, devId) {
       state.bannedIPs = state.bannedIPs || []; state.bannedDevices = state.bannedDevices || [];
