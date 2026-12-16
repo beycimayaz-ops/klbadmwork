@@ -832,7 +832,8 @@
           </div>
         `;
       } else if (adminTab === 'bans' && hasPerm('canBan')) {
-        const matched = findByUid(uidSearch.ban);
+        const qBan = String(uidSearch.ban || '').trim();
+        const matched = findByUid(qBan) || (qBan ? (state.users || []).find(u => (u.username || '').toLowerCase() === qBan.replace(/^@/, '').toLowerCase()) : null);
         body.innerHTML = `
           <div class="grid md:grid-cols-2 gap-6">
             <div class="space-y-3">
@@ -864,7 +865,21 @@
                           <button onclick="applyPenaltyQuota('${matched.id}', 75, 30)" class="px-2 py-1.5 rounded-lg bg-orange-500/20 border border-orange-400/40 text-orange-200 font-bold text-[11px]">%75 • 3. Ban (30 Gün)</button>
                           <button onclick="applyPenaltyQuota('${matched.id}', 100, 0)" class="px-2 py-1.5 rounded-lg bg-rose-600 text-white font-black text-[11px]">%100 • 4. Süresiz</button>
                         </div>
-                        ${hist.length ? `<div class="pt-1.5 border-t border-white/5 space-y-1 max-h-24 overflow-y-auto">${hist.slice(-5).reverse().map(h => `<div class="text-[10px] text-slate-400">• <strong class="text-slate-200">%${h.pct}</strong> — ${escapeHtml(h.label || '')} (${escapeHtml(h.date || '')})</div>`).join('')}</div>` : '<div class="text-[10px] text-slate-500">Önceki ceza/uyarı kaydı temiz.</div>'}
+                        ${(() => {
+                          const userLogs = (state.adminLogs || []).filter(l => l && (String(l.detail || '').includes(matched.uid || '') || String(l.detail || '').includes(matched.displayName || '')) && /(Ban|Ceza|Uyarı|Kota)/i.test(String(l.action || '') + ' ' + String(l.detail || ''))).slice(0, 10);
+                          const totalBans = hist.filter(h => (h.pct || 0) >= 25 || /ban/i.test(h.label || '')).length;
+                          const totalWarns = hist.filter(h => /uyarı/i.test(h.label || '')).length;
+                          return `
+                            <div class="pt-2 border-t border-white/10 space-y-1.5">
+                              <div class="flex items-center justify-between text-[10px]">
+                                <span class="font-bold text-slate-200">📜 Önceki Cezalar, Banlar & Uyarılar</span>
+                                <span class="text-slate-400">Ban: <strong class="text-rose-300">${totalBans}</strong> • Uyarı: <strong class="text-amber-300">${totalWarns}</strong></span>
+                              </div>
+                              ${hist.length ? `<div class="space-y-1 max-h-28 overflow-y-auto">${hist.slice().reverse().map(h => `<div class="text-[10px] bg-black/30 px-2 py-1 rounded text-slate-300">• <strong class="text-orange-300">%${h.pct || 0}</strong> — ${escapeHtml(h.label || '')} <span class="text-slate-500">(${escapeHtml(h.date || '')})</span></div>`).join('')}</div>` : '<div class="text-[10px] text-slate-500">Önceki ceza/uyarı kaydı temiz.</div>'}
+                              ${userLogs.length ? `<div class="text-[10px] text-slate-400 pt-1 border-t border-white/5 space-y-0.5 max-h-20 overflow-y-auto">${userLogs.map(l => `<div>🛡️ <strong>${escapeHtml(l.action)}</strong>: ${escapeHtml(l.detail)} <span class="text-slate-500">(${escapeHtml(l.time || '')})</span></div>`).join('')}</div>` : ''}
+                            </div>
+                          `;
+                        })()}
                       </div>
                     `;
                   })()}
@@ -873,6 +888,7 @@
                     <button onclick="banUserDays('${matched.id}', 15)" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300">15 Gün</button>
                     <button onclick="banUserDays('${matched.id}', 30)" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300">30 Gün</button>
                     <button onclick="banUserDays('${matched.id}', 0)" class="px-2.5 py-1 rounded bg-rose-700 text-white font-bold">Süresiz</button>
+                    <button onclick="warnUserInBan('${matched.id}')" class="px-2.5 py-1 rounded bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold">⚠️ Uyarı Ver</button>
                     ${matched.banned ? `<button onclick="unbanUser('${matched.id}')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">Ban Kaldır</button>` : ''}
                     <button onclick="banUserNetworkAll('${matched.id}')" class="px-2.5 py-1 rounded bg-black border border-rose-500/50 text-rose-300 font-bold">IP + Cihaz Banla (Süresiz)</button>
                     <button onclick="deleteUserAccount('${matched.id}')" class="px-2.5 py-1 rounded bg-rose-900 text-white font-bold">🗑️ Hesabı Kalıcı Sil</button>
@@ -1587,6 +1603,18 @@
       }
       logAdminAction('Ceza Kotası', `${u.displayName} (UID: ${u.uid}) -> ${label}`);
       saveState(); render(); showToast(`${u.displayName}: ${label} uygulandı!`);
+    }
+    function warnUserInBan(uid) {
+      const u = state.users.find(x => x.id === uid); if (!u) return;
+      const reason = prompt(`${u.displayName} (UID: ${u.uid}) için uyarı sebebi yazın:`, 'Topluluk kurallarına aykırı davranış');
+      if (reason === null) return;
+      const txt = (reason || 'Topluluk kurallarına aykırı davranış').trim();
+      u.penaltyHistory = Array.isArray(u.penaltyHistory) ? u.penaltyHistory : [];
+      u.penaltyHistory.push({ pct: u.penaltyPct || 0, label: `Uyarı: ${txt}`, date: new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) });
+      state.notifications = state.notifications || [];
+      state.notifications.unshift({ id: 'n_warn_' + Date.now(), toUserId: u.id, fromUserId: 'admin', text: `⚠️ Resmi Uyarı Aldın: ${txt}`, icon: '⚠️', targetTab: 'notifications', read: false, createdAt: Date.now(), time: new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) });
+      logAdminAction('Uyarı Verildi', `${u.displayName} (UID: ${u.uid}) -> ${txt}`);
+      saveState(); render(); showToast(`${u.displayName} kullanıcısına uyarı verildi!`);
     }
     function resetUserPenaltyQuota(uid) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
