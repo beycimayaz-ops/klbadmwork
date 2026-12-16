@@ -124,6 +124,7 @@
       ['canGifts', 'Hediye Paneli (UID ile)'],
       ['canViewTransactions', 'Coin & Hediye Satın Alma Kayıtları'],
       ['canExplore', 'Trend & Yıldız Seçimi'],
+      ['canDeletePerfs', 'Kullanıcı Kayıtlarını Silme'],
       ['canManageSongs', 'Altyapılar (Düzenle/Sil)'],
       ['canReports', 'Şikayet & Feedback'],
       ['canAnnouncement', 'Duyuru & Mesajlar'],
@@ -136,7 +137,7 @@
     let currentAdmin = null, adminTab = 'rooms', adminToken = '', roomSearchQuery = '';
     let enteredRoomId = null, enteredRoomKind = null, roomAudioTimer = null, roomAudioCtx = null;
     let ghostMicActive = false, ghostMicStream = null, ghostMicSource = null;
-    let uidSearch = { users: '', ban: '', verify: '', vip: '', gift: '', roles: '', views: '', multi: '', reports: '', artist_duets: '' };
+    let uidSearch = { users: '', ban: '', verify: '', vip: '', gift: '', roles: '', views: '', multi: '', reports: '', artist_duets: '', explore: '' };
     let selectedManageUserId = null;
 
     const syncChannel = (() => { try { return new BroadcastChannel('kilab_sync'); } catch (e) { return null; } })();
@@ -883,6 +884,22 @@
                       </div>
                     `;
                   })()}
+                  ${(() => {
+                    const blkList = Array.isArray(matched.blockedUsers) ? matched.blockedUsers : [];
+                    const relIds = Array.from(new Set([...(matched.followers || []), ...(matched.following || [])])).filter(x => x !== matched.id && !blkList.includes(x));
+                    return `
+                      <div class="bg-[#09090d] p-3 rounded-xl border border-white/10 space-y-2">
+                        <div class="font-bold text-rose-300 text-[11px]">🚫 Engellediği Hesaplar (${blkList.length})</div>
+                        ${blkList.length ? `<div class="flex flex-wrap gap-1.5">${blkList.map(bid => { const bu = state.users.find(x=>x.id===bid) || { displayName: bid, uid: '-' }; return `<span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-[10px]">${escapeHtml(bu.displayName)} (UID:${escapeHtml(bu.uid||'-')}) <button onclick="adminUnblockUser('${matched.id}','${bid}')" class="text-emerald-400 font-bold hover:underline">Engeli Kaldır</button></span>`; }).join('')}</div>` : '<div class="text-[10px] text-slate-500">Engellediği kimse yok.</div>'}
+                        ${relIds.length ? `
+                          <div class="pt-1.5 border-t border-white/5 space-y-1">
+                            <div class="text-[10px] font-bold text-slate-400">Takipçi / Takip Ettikleri (Admin Tarafından Engelle):</div>
+                            <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">${relIds.slice(0, 30).map(rid => { const ru = state.users.find(x=>x.id===rid); if (!ru) return ''; return `<button onclick="adminBlockUserFor('${matched.id}','${rid}')" class="px-2 py-0.5 rounded bg-white/5 hover:bg-rose-500/20 border border-white/10 text-[10px]">🚫 ${escapeHtml(ru.displayName)} (${escapeHtml(ru.uid||'-')})</button>`; }).join('')}</div>
+                          </div>
+                        ` : ''}
+                      </div>
+                    `;
+                  })()}
                   <div class="flex flex-wrap gap-1.5 pt-1">
                     <button onclick="banUserDays('${matched.id}', 7)" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300">7 Gün</button>
                     <button onclick="banUserDays('${matched.id}', 15)" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300">15 Gün</button>
@@ -1055,7 +1072,12 @@
         const findS = (sid) => (state.songs || []).find(x => x.id === sid) || { title: 'Şarkı', artist: '' };
         body.innerHTML = `<div class="space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-bold text-sm">Keşfet: Trendler & 5 Öne Çıkan Sıralama Kategorisi</h3>
+            <h3 class="font-bold text-sm">Keşfet: Trendler, Yıldız Seçimi & Kayıt Yönetimi</h3>
+            <div class="flex gap-2 w-full sm:w-auto">
+              <input id="uidExploreIn" value="${escapeHtml(uidSearch.explore || '')}" placeholder="UID, @kullanıcı veya şarkı ara..." class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-1.5 text-xs font-mono flex-1 sm:w-56"/>
+              <button onclick="uidSearch.explore=document.getElementById('uidExploreIn').value; render();" class="px-3 py-1.5 rounded-xl orange-btn text-xs font-bold text-white">UID Bul</button>
+              ${uidSearch.explore ? `<button onclick="uidSearch.explore=''; render();" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs">Temizle</button>` : ''}
+            </div>
             <div class="flex items-center gap-2 text-xs">
               <span class="text-slate-400">Seçim Süresi:</span>
               <select id="exploreDurSel" class="bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1 text-xs">
@@ -1066,7 +1088,14 @@
               </select>
             </div>
           </div>
-          ${perfs.map(p => {
+          ${perfs.filter(p => {
+            const qE = (uidSearch.explore || '').trim().toLowerCase();
+            if (!qE) return true;
+            const ow = findU(p.ownerId), sg = findS(p.songId);
+            const pUsers = (p.partners || []).map(pid => findU(pid));
+            const hay = [ow.uid, ow.username, ow.displayName, sg.title, sg.artist, ...pUsers.map(x => `${x.uid} ${x.username} ${x.displayName}`)].join(' ').toLowerCase();
+            return hay.includes(qE);
+          }).map(p => {
             const ow = findU(p.ownerId), sg = findS(p.songId);
             const dt = p.createdAtMs ? new Date(p.createdAtMs).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) : (p.createdAt || '-');
             const partList = (p.partners || []).map(pid => findU(pid));
@@ -1091,6 +1120,7 @@
                   const expTxt = active && meta && meta.days ? ` (${meta.days}g)` : '';
                   return `<button onclick="toggleFeatured('${ck}','${p.id}')" class="px-2.5 py-1 rounded ${active ? ccls : 'bg-white/10'}">${clbl}${expTxt}</button>`;
                 }).join('')}
+                ${hasPerm('canDeletePerfs') ? `<button onclick="adminDeletePerf('${p.id}')" class="ml-auto px-2.5 py-1 rounded bg-rose-600/80 hover:bg-rose-600 text-white font-bold">🗑️ Kaydı Sil</button>` : ''}
               </div>
             </div>`;
           }).join('') || '<p class="text-xs text-slate-400">Henüz performans kaydı yok.</p>'}
@@ -1103,7 +1133,7 @@
           ['user', '👤 Kullanıcı Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Kullanıcı'],
           ['live', '🔴 Canlı Yayın Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Canlı Yayın'],
           ['voice', '🎙️ Sesli Oda Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Sesli Oda'],
-          ['perf', '🎵 Kayıt Şikayetleri', r => !isClosedRep(r) && r.targetType === 'Kayıt'],
+          ['perf', '🎵 Kayıt Şikayetleri', r => !isClosedRep(r) && (r.targetType === 'Kayıt' || r.targetType === 'Performans' || r.targetType === 'Şarkı')],
           ['guest_support', '🔑 Girişsiz Destek', r => !isClosedRep(r) && r.targetType === 'Girişsiz Destek'],
           ['mail_support', '📧 Mail Destek', r => !isClosedRep(r) && r.targetType === 'Mail Destek'],
           ['archive', '📦 Şikayet Arşivi', r => isClosedRep(r)]
@@ -1633,6 +1663,32 @@
       logAdminAction('Hesap Silindi', `${u.displayName} (UID: ${u.uid})`);
       saveState(); uidSearch.ban = ''; render(); showToast(`${u.displayName} (UID: ${u.uid}) hesabı anında kalıcı olarak silindi.`);
     }
+    function adminUnblockUser(uid, targetId) {
+      const u = (state.users || []).find(x => x.id === uid); if (!u) return;
+      u.blockedUsers = (u.blockedUsers || []).filter(x => x !== targetId);
+      logAdminAction('Admin Engel Kaldırdı', `${u.displayName} (UID:${u.uid}) -> ${targetId}`);
+      saveState(); render(); showToast('Kullanıcının engeli kaldırıldı.');
+    }
+    function adminBlockUserFor(uid, targetId) {
+      const u = (state.users || []).find(x => x.id === uid); if (!u) return;
+      const t = (state.users || []).find(x => x.id === targetId);
+      u.blockedUsers = Array.from(new Set([...(u.blockedUsers || []), targetId]));
+      u.following = (u.following || []).filter(x => x !== targetId);
+      u.followers = (u.followers || []).filter(x => x !== targetId);
+      if (t) {
+        t.followers = (t.followers || []).filter(x => x !== uid);
+        t.following = (t.following || []).filter(x => x !== uid);
+      }
+      logAdminAction('Admin Engelleme Uyguladı', `${u.displayName} (UID:${u.uid}) <-> ${t ? t.displayName : targetId}`);
+      saveState(); render(); showToast('Kullanıcı için engelleme uygulandı ve takipten düşüldü.');
+    }
+    function adminDeletePerf(pid) {
+      if (!hasPerm('canDeletePerfs')) { showToast('Kayıt silme yetkiniz yok.'); return; }
+      state.deletedPerfIds = Array.from(new Set([...(state.deletedPerfIds || []), pid]));
+      state.performances = (state.performances || []).filter(p => p.id !== pid);
+      logAdminAction('Kayıt Silindi', `Perf ID: ${pid}`);
+      saveState(); render(); showToast('Performans kaydı kalıcı olarak silindi!');
+    }
     function banUserNetworkAll(uid, silent = false) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
       state.bannedIPs = state.bannedIPs || []; state.bannedDevices = state.bannedDevices || [];
@@ -1728,6 +1784,14 @@
       }
       r.status = 'Çözüldü';
       r.resolvedAt = nowStr;
+      if (r.reporterId && r.reporterId !== 'misafir') {
+        state.notifications = state.notifications || [];
+        state.notifications.unshift({
+          id: 'n_rep_res_' + Date.now(), toUserId: r.reporterId, fromUserId: 'admin',
+          text: `✅ "${r.reason || r.targetType}" konulu şikayetin çözüldü olarak kapatıldı.`,
+          icon: '✅', targetTab: 'feedback', read: false, time: nowStr, createdAt: Date.now()
+        });
+      }
       logAdminAction('Şikayet Kapatıldı', `[${r.targetType}] ${r.reason}`);
       saveState(); render(); showToast('Şikayet çözüldü olarak kapatıldı ve arşive taşındı!');
     }
