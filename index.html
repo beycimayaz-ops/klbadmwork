@@ -810,7 +810,7 @@
                 ${q ? `<button onclick="uidSearch.users=''; render();" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs">Tümü</button>` : ''}
               </div>
             </div>
-            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="text-slate-400 border-b border-white/10"><tr><th class="py-2">10 Haneli UID</th><th>Nick & Ad Soyad</th><th>E-posta & Şifre (KVKK)</th><th>Yetki / Parlama</th><th>Çevrimiçi (Gerçek)</th><th>İşlem</th></tr></thead><tbody class="divide-y divide-white/5">${list.map(u => `<tr><td class="py-2.5 font-mono font-bold text-orange-400">${escapeHtml(u.uid || 'Atanmadı')}</td><td class="font-bold">@${escapeHtml(u.username)} • ${escapeHtml(u.displayName)}</td><td><div>${escapeHtml(u.email || 'Kayıt yok')}</div><div class="text-[10px] ${u.hasPassword ? 'text-emerald-400 font-mono' : 'text-slate-500'}">${u.hasPassword ? '🔐 ••••••••' : 'Şifre yok'}</div></td><td><div class="flex flex-wrap gap-1"><button onclick="toggleOfficialAdmin('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.isOfficialAdminAccount ? 'bg-black border border-slate-300 text-white' : 'bg-white/10 text-slate-300'}">${u.isOfficialAdminAccount ? '✓ Resmi Admin' : 'Standart'}</button><button onclick="toggleShinyName('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-300'}">${u.shinyName ? '✨ Parlak: AÇIK' : '✨ Parlak: KAPALI'}</button></div></td><td>${u.isOnline ? `<span class="text-emerald-400 font-bold">🟢 Çevrimiçi${u.privacy && u.privacy.showOnlineStatus === false ? ' (Gizli)' : ''}</span>` : '<span class="text-slate-500">⚫ Çevrimdışı</span>'}</td><td><button onclick="selectedManageUserId='${u.id}'; render();" class="px-2.5 py-1 rounded ${selectedManageUserId===u.id ? 'bg-emerald-600' : 'bg-orange-600'} text-white font-bold text-[11px]">${selectedManageUserId===u.id ? 'Açık' : 'Yönet'}</button></td></tr>`).join('')}</tbody></table></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="text-slate-400 border-b border-white/10"><tr><th class="py-2">10 Haneli UID</th><th>Nick & Ad Soyad</th><th>E-posta & Şifre (KVKK)</th><th>Kayıt Tarihi</th><th>Durum / Yetki</th><th>Çevrimiçi (Gerçek)</th><th>İşlem</th></tr></thead><tbody class="divide-y divide-white/5">${list.map(u => `<tr><td class="py-2.5 font-mono font-bold text-orange-400">${escapeHtml(u.uid || 'Atanmadı')}</td><td class="font-bold">@${escapeHtml(u.username)} • ${escapeHtml(u.displayName)}</td><td><div>${escapeHtml(u.email || 'Kayıt yok')}</div><div class="text-[10px] ${u.hasPassword ? 'text-emerald-400 font-mono' : 'text-slate-500'}">${u.hasPassword ? '🔐 ••••••••' : 'Şifre yok'}</div></td><td class="text-[11px] text-slate-300 whitespace-nowrap">${escapeHtml(u.joinDate || (u.createdAt ? new Date(u.createdAt).toLocaleDateString('tr-TR') : '-'))}</td><td><div class="flex flex-wrap gap-1">${u.deleted ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-600/30 border border-rose-500/50 text-rose-200">🗑️ Silinmiş (${u.deletedBy==='self'?'Kullanıcı':'Admin'})</span><button onclick="restoreUserAccount('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white">♻️ Geri Aktifleştir</button>` : `<button onclick="toggleOfficialAdmin('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.isOfficialAdminAccount ? 'bg-black border border-slate-300 text-white' : 'bg-white/10 text-slate-300'}">${u.isOfficialAdminAccount ? '✓ Resmi Admin' : 'Standart'}</button><button onclick="toggleShinyName('${u.id}')" class="px-2 py-0.5 rounded text-[10px] font-bold ${u.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-300'}">${u.shinyName ? '✨ Parlak: AÇIK' : '✨ Parlak: KAPALI'}</button>`}</div></td><td>${u.deleted ? '<span class="text-rose-400 font-bold">Silindi</span>' : (u.isOnline ? `<span class="text-emerald-400 font-bold">🟢 Çevrimiçi${u.privacy && u.privacy.showOnlineStatus === false ? ' (Gizli)' : ''}</span>` : '<span class="text-slate-500">⚫ Çevrimdışı</span>')}</td><td><button onclick="selectedManageUserId='${u.id}'; render();" class="px-2.5 py-1 rounded ${selectedManageUserId===u.id ? 'bg-emerald-600' : 'bg-orange-600'} text-white font-bold text-[11px]">${selectedManageUserId===u.id ? 'Açık' : 'Yönet'}</button></td></tr>`).join('')}</tbody></table></div>
             ${renderManageUserPanel(users.find(u => u.id === selectedManageUserId) || (list.length === 1 ? list[0] : null))}
             ${q && list.length === 1 ? (() => {
               const target = list[0];
@@ -1078,6 +1078,11 @@
               <button onclick="uidSearch.explore=document.getElementById('uidExploreIn').value; render();" class="px-3 py-1.5 rounded-xl orange-btn text-xs font-bold text-white">UID Bul</button>
               ${uidSearch.explore ? `<button onclick="uidSearch.explore=''; render();" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs">Temizle</button>` : ''}
             </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            ${['#trendler','#haftanınyıldızları','#buayınyıldızları','#ençokbeğenilenler','#ençokdüetinekatılanlar','#enbeğenilengrupperformansları'].map(tag => `<button onclick="uidSearch.explore='${tag}'; render();" class="px-2.5 py-1 rounded-full font-bold border ${uidSearch.explore===tag ? 'orange-btn text-white border-orange-400' : 'bg-[#121217] border-[#272732] text-orange-300 hover:border-orange-400'}">${tag}</button>`).join('')}
+          </div>
+          <div class="hidden">
             <div class="flex items-center gap-2 text-xs">
               <span class="text-slate-400">Seçim Süresi:</span>
               <select id="exploreDurSel" class="bg-[#08080b] border border-[#272732] rounded-lg px-2.5 py-1 text-xs">
@@ -1093,7 +1098,7 @@
             if (!qE) return true;
             const ow = findU(p.ownerId), sg = findS(p.songId);
             const pUsers = (p.partners || []).map(pid => findU(pid));
-            const hay = [ow.uid, ow.username, ow.displayName, sg.title, sg.artist, ...pUsers.map(x => `${x.uid} ${x.username} ${x.displayName}`)].join(' ').toLowerCase();
+            const hay = [ow.uid, ow.username, ow.displayName, sg.title, sg.artist, p.caption || '', ...(p.hashtags || []), ...pUsers.map(x => `${x.uid} ${x.username} ${x.displayName}`)].join(' ').toLowerCase();
             return hay.includes(qE);
           }).map(p => {
             const ow = findU(p.ownerId), sg = findS(p.songId);
@@ -1655,13 +1660,30 @@
     }
     function deleteUserAccount(uid) {
       const u = state.users.find(x => x.id === uid); if (!u) return;
+      u.deleted = true;
+      u.deletedBy = 'admin';
+      u.deletedAt = Date.now();
+      u.deletedDateStr = new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' });
+      u.isOnline = false;
       state.deletedUserIds = Array.from(new Set([...(state.deletedUserIds || []), uid]));
-      state.users = state.users.filter(x => x.id !== uid);
       (state.liveRooms || []).forEach(r => { if (r.mic1UserId === uid) r.mic1UserId = null; if (r.mic2UserId === uid) r.mic2UserId = null; r.micQueue = (r.micQueue || []).filter(x => x !== uid); });
       (state.voiceRooms || []).forEach(v => { v.seats = (v.seats || []).map(s => s === uid ? null : s); });
       if (state.currentUserId === uid) state.currentUserId = null;
-      logAdminAction('Hesap Silindi', `${u.displayName} (UID: ${u.uid})`);
-      saveState(); uidSearch.ban = ''; render(); showToast(`${u.displayName} (UID: ${u.uid}) hesabı anında kalıcı olarak silindi.`);
+      logAdminAction('Hesap Silindi (Arşivlendi)', `${u.displayName} (UID: ${u.uid})`);
+      saveState(); uidSearch.ban = ''; render(); showToast(`${u.displayName} hesabı silindi (admin panelinden geri aktifleştirilebilir).`);
+    }
+    function restoreUserAccount(uid) {
+      const u = state.users.find(x => x.id === uid); if (!u) return;
+      u.deleted = false;
+      u.deletedBy = null;
+      u.deletedAt = null;
+      u.deletedDateStr = '';
+      state.deletedUserIds = (state.deletedUserIds || []).filter(x => x !== uid);
+      if (location.protocol.startsWith('http')) {
+        fetch('/api/admin/restore-user', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid }) }).catch(() => {});
+      }
+      logAdminAction('Hesap Geri Aktifleştirildi', `${u.displayName} (UID: ${u.uid})`);
+      saveState(); render(); showToast(`${u.displayName} hesabı geri aktifleştirildi!`);
     }
     function adminUnblockUser(uid, targetId) {
       const u = (state.users || []).find(x => x.id === uid); if (!u) return;
