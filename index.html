@@ -108,7 +108,9 @@
       ['canDeleteSongs', 'Altyapı Kataloğundan Şarkı Silme'],
       ['canSendOfficialNotice', 'Resmi Duyuru / Uyarı Gönderme'],
       ['canBypassRoomLimits', 'Oda Kapasite / Sıra Sınırı Muafiyeti'],
-      ['canStealthProfileView', 'Gizli Profil Ziyareti (Kimse Baktığını Görmez)']
+      ['canStealthProfileView', 'Gizli Profil Ziyareti (Diğer Kullanıcılar Görmez)'],
+      ['canStealthFromLeader', 'Lider Admin\'e de Gizli Ziyaret (Kapalıysa Lider Admin Görür)'],
+      ['canDirectMessageNoRequest', 'Site İçi İstek Göndermeden Direkt Mesaj']
     ];
 
     const ALL_PERMS = [
@@ -204,7 +206,18 @@
           if (manual) showToast('Ana site sunucusuna bağlanıldı ve veriler çekildi!');
           const ae = document.activeElement;
           const isTyping = !manual && ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName);
-          if (currentAdmin && !isTyping) render();
+          const prevScrollY = window.scrollY;
+          const innerScrolls = Array.from(document.querySelectorAll('#tabBody .overflow-y-auto')).map(el => el.scrollTop);
+          const userScrolledViews = !manual && adminTab === 'views' && (prevScrollY > 40 || innerScrolls.some(s => s > 20));
+          if (currentAdmin && !isTyping && !userScrolledViews) {
+            render();
+            try {
+              window.scrollTo(0, prevScrollY);
+              document.querySelectorAll('#tabBody .overflow-y-auto').forEach((el, idx) => {
+                if (typeof innerScrolls[idx] === 'number') el.scrollTop = innerScrolls[idx];
+              });
+            } catch (se) {}
+          }
         } else if (manual) showToast('Sunucuya bağlanıldı (Henüz kayıtlı veri yok).');
       } catch (e) {
         if (manual) showToast('Sunucuya ulaşılamadı! Ana site URL adresini kontrol edin.');
@@ -1381,7 +1394,7 @@
                 <div class="space-y-1.5 max-h-80 overflow-y-auto">
                   ${allViews.length ? allViews.map(v => `
                     <div class="flex justify-between items-center bg-[#08080b] px-3 py-2 rounded-xl border border-white/5">
-                      <span><strong>${escapeHtml(getUserName(v.viewerId))}</strong> <span class="text-orange-400">(${countsByViewer[v.viewerId]} kez baktı)</span></span>
+                      <span><strong>${escapeHtml(getUserName(v.viewerId))}</strong> ${v.stealth ? '<span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-violet-300 text-[10px] font-bold ml-1">🕵️ Gizli Admin</span>' : ''} <span class="text-orange-400">(${countsByViewer[v.viewerId]} kez baktı)</span></span>
                       <span class="text-slate-400 font-mono">${new Date(v.viewedAt).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })}</span>
                     </div>
                   `).join('') : '<p class="text-slate-500">Bu profile henüz bakan olmamış.</p>'}
@@ -1448,15 +1461,15 @@
               <button onclick="state.autoWelcomeText=document.getElementById('autoWelcomeIn').value.trim(); saveState(); showToast('Otomatik hoş geldin mesajı güncellendi!');" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs font-bold text-white">Hoş Geldin Mesajını Kaydet</button>
             </div>
             <div class="md:col-span-2 space-y-3 bg-[#121217] p-4 rounded-2xl border border-white/10">
-              <h3 class="font-bold text-sm text-sky-300">💬 Resmi @kilab Hesabından Kullanıcıya Özel Mesaj Gönder</h3>
-              <p class="text-[11px] text-slate-400">Buradan gönderilen mesaj manuel resmi mesaj sayılır ve kullanıcı bu mesaja yanıt verebilir.</p>
+              <h3 class="font-bold text-sm text-sky-300">🛡️ Resmi KILAB Sistem Mesajı Gönder</h3>
+              <p class="text-[11px] text-slate-400">Mesaj, site içi bir hesaptan değil doğrudan <strong>Resmi KILAB Sistem</strong> kanalından kullanıcının mesaj kutusuna düşer.</p>
               <div class="grid sm:grid-cols-3 gap-2">
                 <select id="offMsgTarget" class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs">
                   ${users.filter(u => (u.username||'').toLowerCase() !== 'kilab').map(u => `<option value="${u.id}">UID: ${escapeHtml(u.uid)} • @${escapeHtml(u.username)} (${escapeHtml(u.displayName)})</option>`).join('')}
                 </select>
                 <input id="offMsgText" placeholder="Resmi mesajınızı yazın..." class="sm:col-span-2 bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs"/>
               </div>
-              <button onclick="sendOfficialMessageFromAdmin()" class="px-5 py-2 rounded-xl orange-btn text-xs font-bold text-white">Resmi Hesaptan Mesaj Gönder</button>
+              <button onclick="sendOfficialMessageFromAdmin()" class="px-5 py-2 rounded-xl orange-btn text-xs font-bold text-white">Resmi Sistem Mesajı Gönder</button>
             </div>
           </div>
         `;
@@ -1621,7 +1634,7 @@
           body: JSON.stringify({ toUserId, text })
         });
         const d = await res.json();
-        if (d.ok) { document.getElementById('offMsgText').value = ''; showToast('Resmi @kilab mesajı gönderildi!'); }
+        if (d.ok) { document.getElementById('offMsgText').value = ''; showToast('Resmi KILAB Sistem mesajı gönderildi!'); }
         else showToast(d.error || 'Gönderilemedi');
       } catch (e) { showToast('Sunucu hatası'); }
     }
