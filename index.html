@@ -125,6 +125,7 @@
       ['canViewTransactions', 'Coin & Hediye Satın Alma Kayıtları'],
       ['canExplore', 'Trend & Yıldız Seçimi'],
       ['canDeletePerfs', 'Kullanıcı Kayıtlarını Silme'],
+      ['canViewDeletedPerfs', 'Silinen Kayıtlar (UID ile Gör / Geri Yükle)'],
       ['canManageSongs', 'Altyapılar (Düzenle/Sil)'],
       ['canReports', 'Şikayet & Feedback'],
       ['canAnnouncement', 'Duyuru & Mesajlar'],
@@ -137,7 +138,7 @@
     let currentAdmin = null, adminTab = 'rooms', adminToken = '', roomSearchQuery = '';
     let enteredRoomId = null, enteredRoomKind = null, roomAudioTimer = null, roomAudioCtx = null;
     let ghostMicActive = false, ghostMicStream = null, ghostMicSource = null;
-    let uidSearch = { users: '', ban: '', verify: '', vip: '', gift: '', roles: '', views: '', multi: '', reports: '', artist_duets: '', explore: '' };
+    let uidSearch = { users: '', ban: '', verify: '', vip: '', gift: '', roles: '', views: '', multi: '', reports: '', artist_duets: '', explore: '', deleted_perfs: '' };
     let selectedManageUserId = null;
 
     const syncChannel = (() => { try { return new BroadcastChannel('kilab_sync'); } catch (e) { return null; } })();
@@ -643,7 +644,7 @@
       if (hasPerm('canGifts')) tabs.push(['gifts', 'Hediye Paneli']);
       if (hasPerm('canViewTransactions')) tabs.push(['transactions', '🪙 Coin & Hediye Kayıtları']);
       if (hasPerm('canExplore')) tabs.push(['explore', 'Trend & Yıldız']);
-      if (hasPerm('canDeletePerfs') || hasPerm('canExplore') || hasPerm('canViewUsers')) tabs.push(['deleted_perfs', '🗑️ Silinen Kayıtlar']);
+      if (hasPerm('canViewDeletedPerfs')) tabs.push(['deleted_perfs', '🗑️ Silinen Kayıtlar']);
       if (hasPerm('canManageSongs')) tabs.push(['songs', 'Altyapılar']);
       if (hasPerm('canReports')) tabs.push(['reports', 'Feedback & Şikayet']);
       if (hasPerm('canAnnouncement')) tabs.push(['announcement', 'Duyuru & Mesajlar']);
@@ -1132,16 +1133,35 @@
             </div>`;
           }).join('') || '<p class="text-xs text-slate-400">Henüz performans kaydı yok.</p>'}
         </div>`;
-      } else if (adminTab === 'deleted_perfs' && (hasPerm('canDeletePerfs') || hasPerm('canExplore') || hasPerm('canViewUsers'))) {
-        const delList = Array.isArray(state.deletedPerformances) ? [...state.deletedPerformances].sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0)) : [];
-        body = `
+      } else if (adminTab === 'deleted_perfs' && hasPerm('canViewDeletedPerfs')) {
+        const allDel = Array.isArray(state.deletedPerformances) ? [...state.deletedPerformances].sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0)) : [];
+        const qDel = (uidSearch.deleted_perfs || '').trim().toLowerCase();
+        const delMatched = qDel ? allDel.filter(dp => {
+          const ow = (state.users || []).find(u => u.id === dp.ownerId);
+          const db = (state.users || []).find(u => u.id === dp.deletedBy);
+          const partners = (dp.partners || []).map(pid => (state.users || []).find(u => u.id === pid)).filter(Boolean);
+          const hay = [
+            ow && ow.uid, ow && ow.username, ow && ow.displayName, dp.ownerId,
+            db && db.uid, db && db.username, db && db.displayName, dp.deletedBy,
+            ...partners.flatMap(pu => [pu.uid, pu.username, pu.displayName])
+          ].filter(Boolean).join(' ').toLowerCase();
+          return hay.includes(qDel);
+        }) : [];
+        body.innerHTML = `
           <div class="glass rounded-2xl p-5 space-y-4">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-              <h2 class="text-base font-black">🗑️ Silinen Kayıtlar (${delList.length})</h2>
-              <span class="text-xs text-slate-400">Kullanıcıların veya adminlerin sildiği performans kayıtları burada saklanır.</span>
+            <div class="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <h2 class="text-base font-black">🗑️ Silinen Kayıtlar (UID Sorgulama)</h2>
+                <p class="text-xs text-slate-400">Kullanıcıların sildiği kayıtları UID ile tek tek sorgulayabilirsiniz. Arşivde toplam <strong>${allDel.length}</strong> kayıt var.</p>
+              </div>
+              <div class="flex items-center gap-2 w-full sm:w-auto">
+                <input id="uidDeletedPerfsIn" value="${escapeHtml(uidSearch.deleted_perfs || '')}" onkeydown="if(event.key==='Enter'){uidSearch.deleted_perfs=this.value; render();}" placeholder="UID veya @kullanıcı adı girin..." class="bg-[#08080b] border border-[#272732] rounded-xl px-3 py-2 text-xs font-mono flex-1 sm:w-64"/>
+                <button onclick="uidSearch.deleted_perfs=document.getElementById('uidDeletedPerfsIn').value; render();" class="px-3.5 py-2 rounded-xl orange-btn text-xs font-bold text-white shrink-0">UID Ara</button>
+                ${uidSearch.deleted_perfs ? `<button onclick="uidSearch.deleted_perfs=''; render();" class="px-2.5 py-2 rounded-xl bg-white/10 text-xs shrink-0">Temizle</button>` : ''}
+              </div>
             </div>
             <div class="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
-              ${delList.length ? delList.map(dp => {
+              ${!qDel ? '<div class="bg-[#0d0d12] border border-dashed border-[#272732] rounded-xl p-8 text-center text-xs text-slate-400">🔍 Bir kullanıcının sildiği kayıtları görmek için yukarıya <strong>UID</strong> (ör: 1000000001) veya <strong>@kullanıcı adı</strong> yazıp <strong>UID Ara</strong> butonuna basın.</div>' : (delMatched.length ? delMatched.map(dp => {
                 const sg = (state.songs || []).find(s => s.id === dp.songId) || { title: dp.songTitle || 'Bilinmeyen Şarkı', artist: '' };
                 const ow = (state.users || []).find(u => u.id === dp.ownerId);
                 const db = (state.users || []).find(u => u.id === dp.deletedBy);
@@ -1149,8 +1169,8 @@
                 return `<div class="bg-[#0d0d12] border border-[#272732] rounded-xl p-3.5 flex flex-wrap justify-between items-center gap-3 text-xs">
                   <div class="space-y-1 min-w-0">
                     <div class="font-bold text-white truncate">🎵 ${escapeHtml(sg.title)}${sg.artist ? ' — ' + escapeHtml(sg.artist) : ''} <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-orange-300 ml-1">${escapeHtml(dp.mode || 'solo')}</span></div>
-                    <div class="text-slate-300">Sahip: <strong>${ow ? escapeHtml(ow.displayName) + ' (UID:' + escapeHtml(String(ow.uid || '-')) + ')' : escapeHtml(String(dp.ownerId || '-'))}</strong></div>
-                    <div class="text-[11px] text-slate-400">Silen: ${db ? escapeHtml(db.displayName) : escapeHtml(String(dp.deletedBy || 'Admin/Kullanıcı'))} • Silinme: ${escapeHtml(delTime)}</div>
+                    <div class="text-slate-300">Sahip: <strong>${ow ? escapeHtml(ow.displayName) + ' (@' + escapeHtml(ow.username) + ' • UID:' + escapeHtml(String(ow.uid || '-')) + ')' : escapeHtml(String(dp.ownerId || '-'))}</strong></div>
+                    <div class="text-[11px] text-slate-400">Silen: ${db ? escapeHtml(db.displayName) + ' (UID:' + escapeHtml(String(db.uid || '-')) + ')' : escapeHtml(String(dp.deletedBy || 'Admin/Kullanıcı'))} • Silinme: ${escapeHtml(delTime)}</div>
                     ${dp.caption ? `<div class="text-[11px] text-slate-400 italic">"${escapeHtml(dp.caption)}"</div>` : ''}
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
@@ -1159,7 +1179,7 @@
                     <button onclick="adminPurgeDeletedPerf('${dp.id}')" class="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-bold">🗑️ Tamamen Sil</button>
                   </div>
                 </div>`;
-              }).join('') : '<p class="text-xs text-slate-400 py-8 text-center">Henüz silinmiş kayıt bulunmuyor.</p>'}
+              }).join('') : `<p class="text-xs text-slate-400 py-8 text-center">"${escapeHtml(uidSearch.deleted_perfs)}" için silinmiş kayıt bulunamadı.</p>`)}
             </div>
           </div>
         `;
@@ -1752,7 +1772,7 @@
       saveState(); render(); showToast('Performans kaydı Silinen Kayıtlar bölümüne taşındı!');
     }
     function adminRestoreDeletedPerf(pid) {
-      if (!hasPerm('canDeletePerfs') && !hasPerm('canExplore')) { showToast('Yetkiniz yok.'); return; }
+      if (!hasPerm('canViewDeletedPerfs') && !hasPerm('canDeletePerfs')) { showToast('Yetkiniz yok.'); return; }
       const dp = (state.deletedPerformances || []).find(x => x && x.id === pid);
       if (!dp) return;
       const restored = { ...dp };
