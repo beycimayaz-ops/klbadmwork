@@ -79,7 +79,17 @@
       { id: 'cyber_prism', name: '🌈 Siber Prizma (Yanar Döner)', weekly: false },
       { id: 'emerald_king', name: '💚 Zümrüt Şampiyon (Kabartmalı)', weekly: false },
       { id: 'phoenix_aura', name: '🔥 Anka Alevi (Yarışma Ödülü)', weekly: false },
-      { id: 'crystal_ice', name: '❄️ Buz Kristali (Işıklı 3D)', weekly: false }
+      { id: 'crystal_ice', name: '❄️ Buz Kristali (Işıklı 3D)', weekly: false },
+      { id: 'lux_solar', name: '☀️ Güneş Tacı (Işıklı)', weekly: false },
+      { id: 'lux_aurora', name: '🌈 Aurora Işıltısı (Işıklı)', weekly: false },
+      { id: 'lux_velvet_rose', name: '🌹 Kadife Gül & Altın (Işıklı)', weekly: false },
+      { id: 'lux_platinum', name: '🤍 Platin Star (Işıklı)', weekly: false },
+      { id: 'lux_neon_violet', name: '💜 Neon Mor Disko (Işıklı)', weekly: false },
+      { id: 'kraliyet_obsidian', name: '👑 Obsidyen Taç (Kraliyet)', weekly: false },
+      { id: 'kraliyet_imperial', name: '👑 İmparatorluk Altını (Kraliyet)', weekly: false },
+      { id: 'kraliyet_ruby', name: '👑 Yakut Hükümdar (Kraliyet)', weekly: false },
+      { id: 'kraliyet_emerald', name: '👑 Zümrüt Asalet (Kraliyet)', weekly: false },
+      { id: 'kraliyet_sapphire', name: '👑 Safir Yıldız (Kraliyet)', weekly: false }
     ];
 
     const SITE_RANKS_CATALOG = [
@@ -109,7 +119,7 @@
       ['canSendOfficialNotice', 'Resmi Duyuru / Uyarı Gönderme'],
       ['canBypassRoomLimits', 'Oda Kapasite / Sıra Sınırı Muafiyeti'],
       ['canStealthProfileView', 'Gizli Profil Ziyareti (Diğer Kullanıcılar Görmez)'],
-      ['canStealthFromLeader', 'Lider Admin\'e de Gizli Ziyaret (Kapalıysa Lider Admin Görür)'],
+      ['canShowToLeaderOnView', 'Lider Admine Bakan Adminler Görünür'],
       ['canDirectMessageNoRequest', 'Site İçi İstek Göndermeden Direkt Mesaj']
     ];
 
@@ -1577,6 +1587,7 @@
             <div class="flex flex-wrap gap-2">
               <button onclick="toggleShinyName('${tu.id}')" class="px-3 py-1.5 rounded-lg font-bold ${tu.shinyName ? 'bg-amber-500 text-black' : 'bg-white/10 text-slate-200'}">✨ Parlayan İsim: ${tu.shinyName ? 'AÇIK' : 'KAPALI'}</button>
               <button onclick="toggleOfficialAdmin('${tu.id}')" class="px-3 py-1.5 rounded-lg font-bold ${tu.isOfficialAdminAccount ? 'bg-black border border-slate-200 text-white' : 'bg-white/10 text-slate-200'}">🛡️ Resmi Admin Hesabı: ${tu.isOfficialAdminAccount ? 'EVET' : 'HAYIR'}</button>
+              <button onclick="adminForceLogoutUser('${tu.id}')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold">🚪 Tüm Cihazlardan Çıkış Yap</button>
               <button onclick="selectedManageUserId=null; render();" class="px-3 py-1.5 rounded-lg bg-white/10 text-slate-300 font-bold">✕ Kapat</button>
             </div>
           </div>
@@ -1604,6 +1615,19 @@
           </div>
         </div>
       `;
+    }
+    async function adminForceLogoutUser(uid) {
+      const u = (state.users || []).find(x => x.id === uid); if (!u) return;
+      if (!confirm(`@${u.username} kullanıcısının açık olan TÜM cihazlardan çıkış yapmasını istiyor musunuz?`)) return;
+      u.forceLogoutAt = Date.now();
+      u.isOnline = false;
+      try {
+        await fetch((getApiBase() || 'https://kilab.onrender.com') + '/api/admin/force-logout', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid })
+        });
+      } catch (e) {}
+      logAdminAction('Tüm Cihazlardan Çıkış Yaptırıldı', `${u.displayName} (UID:${u.uid})`);
+      saveState(); render(); showToast(`@${u.username} tüm cihazlardan çıkış yaptırıldı!`);
     }
     async function adminSetUserAuth(uid) {
       const u = (state.users || []).find(x => x.id === uid); if (!u) return;
